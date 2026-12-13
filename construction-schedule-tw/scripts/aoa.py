@@ -1,6 +1,6 @@
-"""雙代號網路圖（AOA／ADM，箭線式網路圖）。
+"""箭線圖(AOA／ADM)。
 
-由單代號（AON）邏輯轉換：
+由節點圖(AON)邏輯轉換：
 - 每項作業一條實箭線（開始事件 → 完成事件），長度＝工期。
 - FS 關係以虛作業（虛箭線、時距 0）連接；FS 有時距時以「時距箭線」表示。
 - SS／FF／SF 搭接關係以標註類型與時距的虛線箭線表示；計算時一律換算成
@@ -180,7 +180,7 @@ class AOA:
                     et[v] = max(et[v], et[n] + a.length)
         total = et[self.f("END")]
         lt = {n: total for n in self.order}
-        # FF／SF 的限制作用在作業完成事件上，箭線只用來顯示；以單代號計算的 LS／LF 補回事件最遲時間
+        # FF／SF 的限制作用在作業完成事件上，箭線只用來顯示；以節點圖計算的 LS／LF 補回事件最遲時間
         for t in self.tasks:
             for key, v in ((f"S:{t.id}", t.ls), (f"E:{t.id}", t.lf)):
                 if key in self.parent:

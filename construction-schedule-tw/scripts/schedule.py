@@ -129,7 +129,7 @@ def cmd_template(a):
     notes = [
         ("欄位", "說明"),
         ("作業ID", "唯一代碼，可用 A、B… 或 01、02…；不可重複"),
-        ("WBS編碼／工作包", "依專業或區域拆解，例 2.1／安裝施工；工作包會成為 Project 的摘要任務"),
+        ("WBS編碼／工作包", "依專業或區域拆解，例 2.1／安裝施工；工作包會成為 Project 的摘要作業"),
         ("工程量／單位", "取自工程量清單；沒有依據請填「待確認」，不要估"),
         ("班組日產能", "單一班組每工作日完成量（與工程量同單位），依歷史資料或施工方案"),
         ("班組數量", "同時投入的班組數"),
@@ -268,7 +268,7 @@ def advanced(tasks, cal, total, issues, meta, caps, a):
     try:
         adv["aoa"] = AOA(tasks)
     except Exception as e:  # pragma: no cover
-        issues.append({"作業ID": "—", "作業名稱": "AOA", "欄位": "雙代號網路圖", "問題": f"無法轉換：{e}", "等級": "複核"})
+        issues.append({"作業ID": "—", "作業名稱": "AOA", "欄位": "箭線圖", "問題": f"無法轉換：{e}", "等級": "複核"})
     adv["milestones"] = milestones(tasks, cal)
     for m in adv["milestones"]:
         if m["餘裕"] is not None and m["餘裕"] < 0:
@@ -358,7 +358,7 @@ def cmd_plan(a):
         ls = t.ls + 1 if t.duration else t.ls
         print(f"{t.id:<3} {t.name[:10]:<12}{t.duration:>4}{es:>4}{t.ef:>4}{ls:>4}{t.lf:>4}{t.tf:>4}  {'是' if t.critical else '否'}")
     if "aoa" in adv:
-        print(f"\n雙代號網路圖（AOA）：{len(adv['aoa'].order)} 個事件、{sum(1 for x in adv['aoa'].arcs if x.kind == 'act')} 條作業箭線、"
+        print(f"\n箭線圖(AOA／ADM)：{len(adv['aoa'].order)} 個事件、{sum(1 for x in adv['aoa'].arcs if x.kind == 'act')} 條作業箭線、"
               f"{sum(1 for x in adv['aoa'].arcs if x.kind != 'act')} 條虛／時距／搭接箭線；總工期 {adv['aoa'].total:g}")
     for m in adv.get("milestones", []):
         tgt = f"，目標 {m['目標日期']}（{m['狀態']}，餘裕 {m['餘裕']} 天）" if m["目標日期"] else ""
@@ -476,7 +476,7 @@ def main(argv=None):
     pl.add_argument("--runs", type=int, default=2000, help="蒙地卡羅模擬次數，預設 2000")
     pl.add_argument("--indirect-cost", type=float, help="每日間接成本（與直接成本同單位），用於最低成本工期")
     pl.add_argument("--network", choices=["aon", "aoa"], default="aon",
-                    help="報告預設顯示的網路圖：aon 單代號（預設）、aoa 雙代號；報告內可用切換鍵切換")
+                    help="報告預設顯示的網路圖：aon 節點圖（預設）、aoa 箭線圖；報告內可用切換鍵切換")
     pl.add_argument("--out", default="輸出")
 
     sp = sub.add_parser("split", help="主計畫依「子計畫」欄（或工作包）拆成次計畫")

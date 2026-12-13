@@ -203,7 +203,7 @@ def add_xlsx_sheets(wb, table, tasks: list[Task], cal: WorkCalendar, total: int,
 # ================================================================ HTML
 
 def html_sections(tasks: list[Task], cal: WorkCalendar, total: int, meta: dict, adv: dict) -> tuple[str, str, str]:
-    """回傳 (摘要卡片, 報告區塊, 雙代號網路圖區塊)。"""
+    """回傳 (摘要卡片, 報告區塊, 箭線圖區塊)。"""
     if not adv:
         return "", "", ""
     cards, out, aoa_html = [], [], ""

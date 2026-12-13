@@ -178,9 +178,9 @@ def write_plan_xlsx(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
             rows.append([rowno[t.id], t.name, f"{t.duration}d" if t.duration else "0d",
                          cal.start_date(t).isoformat(), cal.finish_date(t).isoformat(),
                          ",".join(preds), t.wbs or t.id, t.id])
-        table(ws, ["識別碼", "名稱", "工期", "開始時間", "完成時間", "前置任務", "WBS", "文字1(原作業ID)"],
+        table(ws, ["識別碼", "名稱", "工期", "開始時間", "完成時間", "前置作業", "WBS", "文字1(原作業ID)"],
               rows, [8, 20, 8, 12, 12, 16, 10, 14])
-        ws.cell(len(rows) + 3, 1, "前置任務欄採 Project 語法（列號＋關係＋搭接，如 3SS+2d）。中文版 Project 若無法辨識，請改用同資料夾的 .xml 檔直接開啟。").font = Font(italic=True, color="888888")
+        ws.cell(len(rows) + 3, 1, "前置作業欄採 Project 語法（列號＋關係＋搭接，如 3SS+2d）。中文版 Project 若無法辨識，請改用同資料夾的 .xml 檔直接開啟。").font = Font(italic=True, color="888888")
 
     if sched and adv:
         from exporters_adv import add_xlsx_sheets
@@ -215,7 +215,7 @@ def write_plan_xlsx(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
 def write_msp_xml(path: Path, tasks: list[Task], cal: WorkCalendar, meta: dict) -> None:
     """輸出 Microsoft Project 可直接開啟的 XML（MSPDI）。
 
-    依工作包建立摘要任務；關係類型代碼：0=FF,1=FS,2=SF,3=SS。
+    依工作包建立摘要作業；關係類型代碼：0=FF,1=FS,2=SF,3=SS。
     搭接單位為 1/10 分鐘（1 工作日＝8 小時＝4800）。
     """
     type_code = {"FF": 0, "FS": 1, "SF": 2, "SS": 3}
@@ -297,7 +297,7 @@ def write_msp_xml(path: Path, tasks: list[Task], cal: WorkCalendar, meta: dict) 
         next_uid += 1
 
     def group(members, keys, level, prefix):
-        """依 keys（子計畫 → 工作包）逐層產生摘要任務。"""
+        """依 keys（子計畫 → 工作包）逐層產生摘要作業。"""
         if not keys:
             for k, t in enumerate(members, 1):
                 leaf(t, level, f"{prefix}{k}")
@@ -419,7 +419,7 @@ def gantt_svg(tasks: list[Task], cal: WorkCalendar, total: int, actual: dict | N
 
 
 def network_svg(tasks: list[Task]) -> str:
-    """節點式（AON）網路圖：依邏輯層級分欄，要徑紅色粗線。"""
+    """節點圖(AON／PDM)：依邏輯層級分欄，要徑紅色粗線。"""
     by_id = {t.id: t for t in tasks}
     level: dict[str, int] = {}
     from core import topo_order
@@ -499,8 +499,8 @@ def write_plan_html(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
     net0 = meta.get("network", "aon") if aoa_html else "aon"
     sel = lambda k: 'aria-selected="true"' if k == net0 else 'aria-selected="false"'
     hid = lambda k: "" if k == net0 else " hidden"
-    aoa_btn = (f'<button type="button" role="tab" data-net="aoa" {sel("aoa")}>雙代號 AOA／ADM（箭線式）</button>'
-               if aoa_html else '<button type="button" role="tab" disabled title="無法轉換雙代號網路圖">雙代號 AOA／ADM</button>')
+    aoa_btn = (f'<button type="button" role="tab" data-net="aoa" {sel("aoa")}>箭線圖(AOA／ADM)</button>'
+               if aoa_html else '<button type="button" role="tab" disabled title="無法轉換箭線圖">箭線圖(AOA／ADM)</button>')
     chains = critical_chains(tasks)
     pkgs = len({t.package for t in tasks if t.package})
     rows = []
@@ -537,11 +537,11 @@ def write_plan_html(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
 <div class="legend"><span><i style="background:#c8553d"></i>要徑作業</span><span><i style="background:#7b8fa6"></i>非要徑作業</span><span><i style="background:#d6dde5"></i>總時差</span><span>◆ 里程碑</span></div></div>
 <h2>施工網路圖</h2>
 <div class="seg" role="tablist" aria-label="網路圖表示法">
-<button type="button" role="tab" data-net="aon" {sel("aon")}>單代號 AON／PDM（節點式）</button>{aoa_btn}
+<button type="button" role="tab" data-net="aon" {sel("aon")}>節點圖(AON／PDM)</button>{aoa_btn}
 </div>
-<div class="panel net" id="net-aon"{hid("aon")}><p class="net-t">單代號網路圖（AON／PDM，節點式）</p>{network_svg(tasks)}
+<div class="panel net" id="net-aon"{hid("aon")}><p class="net-t">節點圖(AON／PDM)</p>{network_svg(tasks)}
 <p class="note">節點內：ES 最早開始、EF 最早完成、LS 最遲開始、LF 最遲完成、TF 總時差（工作日）。紅色粗線為要徑；連線標註非 FS 關係與搭接天數（{rel_note}）。</p></div>
-<div class="panel net" id="net-aoa"{hid("aoa")}><p class="net-t">雙代號網路圖（AOA／ADM，箭線式，時標）</p>{aoa_html}</div>
+<div class="panel net" id="net-aoa"{hid("aoa")}><p class="net-t">箭線圖(AOA／ADM)，時標</p>{aoa_html}</div>
 <script>document.querySelectorAll('[data-net]').forEach(b=>b.addEventListener('click',()=>{{
 document.querySelectorAll('[data-net]').forEach(x=>x.setAttribute('aria-selected',x===b));
 document.querySelectorAll('.net').forEach(p=>p.hidden=p.id!=='net-'+b.dataset.net)}}))</script>

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>跨河橋梁進度模擬</title>
-<meta name="claude:search" content="施工進度計畫的互動模擬器：編輯作業、工程量與班組產能，自動計算工期與要徑（CPM），橋梁立面圖隨模擬日逐步施工。可輸入實際進度做偏差分析、預警分級與糾偏方案比較，並匯出 Microsoft Project XML。另有雙代號 AOA 網路圖、里程碑要徑、子計畫、共用機具衝突與資源平衡、成本—工期趕工分析（最低成本與最短工期）、PERT 三時估計與蒙地卡羅完工機率。類似甘特圖、要徑法排程與進度追蹤工具。">
+<meta name="claude:search" content="施工進度計畫的互動模擬器：編輯作業、工程量與班組產能，自動計算工期與要徑（CPM），橋梁立面圖隨模擬日逐步施工。可輸入實際進度做偏差分析、預警分級與糾偏方案比較，並匯出 Microsoft Project XML。另有箭線圖(AOA／ADM)、里程碑要徑、子計畫、共用機具衝突與資源平衡、成本—工期趕工分析（最低成本與最短工期）、PERT 三時估計與蒙地卡羅完工機率。類似甘特圖、要徑法排程與進度追蹤工具。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -129,7 +129,7 @@ textarea{width:100%;min-height:90px}
 <div class="card"><h2>甘特圖</h2><div class="gantt" id="gantt"></div>
 <p class="note">橘色＝要徑作業、灰色＝非要徑作業、細線＝總時差、◆＝里程碑。</p></div>
 <div class="card"><h2>施工網路圖</h2>
-<div class="seg" role="tablist" aria-label="網路圖表示法"><button type="button" role="tab" data-net="aon" aria-selected="true">單代號 AON／PDM（節點式）</button><button type="button" role="tab" data-net="aoa" aria-selected="false">雙代號 AOA／ADM（箭線式）</button></div>
+<div class="seg" role="tablist" aria-label="網路圖表示法"><button type="button" role="tab" data-net="aon" aria-selected="true">節點圖(AON／PDM)</button><button type="button" role="tab" data-net="aoa" aria-selected="false">箭線圖(AOA／ADM)</button></div>
 <div id="net" class="scroll" style="margin-top:12px"></div><div id="netNote"></div></div>
 <div class="card"><h2>要徑計算表</h2><div class="scroll"><table id="cpm" class="stack"></table></div>
 <p class="note">ES、LS 為開始當日，EF、LF 為完成當日（第幾個工作日）；TF 總時差＝0 為要徑作業。</p></div>
@@ -163,7 +163,7 @@ textarea{width:100%;min-height:90px}
 
 <section id="s-export" hidden>
 <div class="card"><h2>Microsoft Project XML</h2>
-<p class="note">複製後存成 .xml 檔，在 Project 選「開啟」→ 檔案類型「XML 格式」即可匯入（含工作包摘要任務、FS/SS/FF/SF 關係與搭接、工程日曆）。</p>
+<p class="note">複製後存成 .xml 檔，在 Project 選「開啟」→ 檔案類型「XML 格式」即可匯入（含工作包摘要作業、FS/SS/FF/SF 關係與搭接、工程日曆）。</p>
 <div class="row"><button type="button" class="pri" data-copy="xml">複製 XML</button><span class="note" id="cx"></span></div>
 <textarea id="xml" readonly style="min-height:200px;font-family:monospace;font-size:13px"></textarea></div>
 <div class="card"><h2>要徑計算表（CSV）</h2>
@@ -496,7 +496,7 @@ function mc(tasks,target,runs){
     crit:ord.map((t,i)=>[t,cc[i]/runs]).sort((a,b)=>b[1]-a[1])};
   if(target!=null)o.p=tot.filter(x=>x<=target+EPS).length/runs;return o}
 
-/* 雙代號網路圖 */
+/* 箭線圖 */
 function aoa(tasks){
   const par={},f=x=>{if(!(x in par))par[x]=x;while(par[x]!==x){par[x]=par[par[x]];x=par[x]}return x},un=(a,b)=>{const ra=f(a),rb=f(b);if(ra!==rb)par[rb]=ra};
   const by=Object.fromEntries(tasks.map(t=>[t.id,t])),arcs=[],msl={};f('START');f('END');
@@ -529,7 +529,7 @@ function aoa(tasks){
   est[f('START')]=-1;est[f('END')]=1e9;
   const ready=[...nodes].filter(n=>!indeg[n]).sort((a,b)=>(est[a]??0)-(est[b]??0)),order=[];
   while(ready.length){const n=ready.shift();order.push(n);for(const v of succ[n])if(!--indeg[v]){ready.push(v);ready.sort((a,b)=>(est[a]??0)-(est[b]??0))}}
-  if(order.length!==nodes.size)throw new Error('雙代號轉換失敗（搭接關係造成迴圈）');
+  if(order.length!==nodes.size)throw new Error('箭線圖轉換失敗（搭接關係造成迴圈）');
   const no=Object.fromEntries(order.map((n,i)=>[n,i+1])),ms={};for(const[k,id]of Object.entries(msl))(ms[f(k)]??=[]).push(id);
   const et=Object.fromEntries(order.map(n=>[n,0]));
   for(const n of order)for(const a of arcs)if(f(a.tail)===n){const v=f(a.head);et[v]=Math.max(et[v],et[n]+a.len)}
@@ -641,11 +641,11 @@ function renderNet(){
   const v=S.net==='aoa'?'aoa':'aon';document.querySelectorAll('[data-net]').forEach(b=>b.setAttribute('aria-selected',b.dataset.net===v));
   if(M.err||M.blocked){$('net').innerHTML='';$('netNote').innerHTML='';return}
   if(v==='aon'){$('net').innerHTML=aonSVG(M.tasks);
-    $('netNote').innerHTML='<p class="note">單代號（節點式）：方框為作業，內含 ES 最早開始、EF 最早完成、LS 最遲開始、LF 最遲完成、TF 總時差；箭線只表示邏輯關係，非 FS 的關係與搭接天數標在線上。橘色粗線為要徑。</p>';return}
+    $('netNote').innerHTML='<p class="note">節點圖(AON／PDM)：方框為作業，內含 ES 最早開始、EF 最早完成、LS 最遲開始、LF 最遲完成、TF 總時差；箭線只表示邏輯關係，非 FS 的關係與搭接天數標在線上。橘色粗線為要徑。</p>';return}
   const a=M.adv&&M.adv.aoa;
-  if(!a){$('net').innerHTML=`<div class="msg">${esc(M.adv&&M.adv.aoaErr||'無法轉換雙代號網路圖')}</div>`;$('netNote').innerHTML='';return}
+  if(!a){$('net').innerHTML=`<div class="msg">${esc(M.adv&&M.adv.aoaErr||'無法轉換箭線圖')}</div>`;$('netNote').innerHTML='';return}
   $('net').innerHTML=aoaSVG(a,M.cal);
-  $('netNote').innerHTML=`<p class="note">雙代號（箭線式，時標）：圓圈為事件（編號 i&lt;j，下方為 ET／LT），實線箭線為作業，灰色虛線為虛作業或 FS 時距，青色虛線為 SS／FF／SF 搭接（FF 連兩完成事件、SF 由開始事件連到完成事件），菱形為里程碑事件。共 ${a.order.length} 個事件、${a.arcs.filter(x=>x.k==='act').length} 條作業箭線。</p>
+  $('netNote').innerHTML=`<p class="note">箭線圖(AOA／ADM)，時標：圓圈為事件（編號 i&lt;j，下方為 ET／LT），實線箭線為作業，灰色虛線為虛作業或 FS 時距，青色虛線為 SS／FF／SF 搭接（FF 連兩完成事件、SF 由開始事件連到完成事件），菱形為里程碑事件。共 ${a.order.length} 個事件、${a.arcs.filter(x=>x.k==='act').length} 條作業箭線。</p>
     <details><summary>事件表</summary><table><thead><tr><th>事件</th><th class="r">ET</th><th class="r">LT</th><th class="r">時差</th><th>說明</th></tr></thead><tbody>${a.order.map(k=>`<tr><td class="${a.lt[k]-a.et[k]<=EPS?'crit':''}">${a.no[k]}</td><td class="r">${g(a.et[k])}</td><td class="r">${g(a.lt[k])}</td><td class="r">${g(a.lt[k]-a.et[k])}</td><td>${k===a.f('START')?'開工':k===a.f('END')?'完工':a.ms[k]?'里程碑 '+esc(a.ms[k].join('、')):''}</td></tr>`).join('')}</tbody></table></details>`}
 
 function renderAdv(){
