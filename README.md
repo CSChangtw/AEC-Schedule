@@ -11,6 +11,28 @@
 
 原則：沒有依據的資料一律標記「待確認」，不自行補造工程量、產能或開工日期。
 
+## 模擬畫面
+
+以下為「跨河橋梁 120 m」示範的操作畫面。畫面 1–4 是對話流程示意（技能裝進 Claude 後，實際介面為 Claude 對話視窗），數值與工具實際算出的結果一致；畫面 5–6 為工具實際產出的報告。
+
+### 1. 施工資料整理：資料索引表與缺失資訊清單
+![施工資料整理](docs/screenshots/1_資料整理.png)
+
+### 2. WBS 任務拆解與工期計算
+![WBS 與工期計算](docs/screenshots/2_WBS與工期計算.png)
+
+### 3. 關鍵線路與進度計畫：總工期 103 日、橫道圖、匯出檔案
+![關鍵線路與計畫](docs/screenshots/3_關鍵線路與計畫.png)
+
+### 4. 進度追蹤與糾偏：預警分級、累計進度、方案比較
+![進度追蹤與糾偏](docs/screenshots/4_進度追蹤與糾偏.png)
+
+### 5. 產出報告：進度計畫報告（`examples/進度計畫報告.html`）
+![進度計畫報告](docs/screenshots/5_計畫報告.png)
+
+### 6. 產出報告：進度預警報告（`examples/進度預警報告.html`）
+![進度預警報告](docs/screenshots/6_預警報告.png)
+
 ## 目錄
 
 ```
@@ -20,6 +42,7 @@ construction-schedule-tw/     技能本體
 ├─ references/                各步驟作業指引
 └─ examples/                  跨河橋梁 120 m 示範成果
 dist/construction-schedule-tw.skill   打包好的技能檔
+docs/screenshots/                     模擬畫面
 ```
 
 ## 安裝
