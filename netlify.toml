@@ -1,0 +1,4 @@
+# Netlify：匯入此 repo 後直接部署，網站根目錄即為進度模擬器
+[build]
+  command = "bash platforms/web/build_site.sh _site"
+  publish = "_site"

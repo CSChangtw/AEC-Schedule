@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "aec-schedule": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["${workspaceFolder}/platforms/mcp/server.py"]
+    }
+  }
+}

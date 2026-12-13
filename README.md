@@ -22,7 +22,21 @@
 
 原則：沒有依據的資料一律標記「待確認」，不自行補造工程量、產能或開工日期。
 
+## 部署到其他平台
+
+| 平台 | 怎麼用 |
+|---|---|
+| Claude（網頁、App、Claude Code） | 上傳 `dist/construction-schedule-tw.skill`，或把 `construction-schedule-tw/` 放到 `~/.claude/skills/` |
+| Claude Desktop、Cursor、VS Code Copilot、Gemini CLI、Codex、ChatGPT 開發者模式 | 連接 MCP 伺服器 `platforms/mcp/server.py`，設定見 [platforms/mcp/README.md](platforms/mcp/README.md) |
+| ChatGPT 自訂 GPT | 指令 `platforms/chatgpt/GPT指令.md`＋知識包 `dist/AEC-Schedule_ChatGPT知識包.zip`，開啟 Code Interpreter |
+| Gemini Gem、Microsoft 365 Copilot | 指令 `platforms/gemini/`、`platforms/copilot/`；計算交給線上模擬器 |
+| 任何瀏覽器（不需登入） | 線上模擬器 https://cschangtw.github.io/AEC-Schedule/ （GitHub Pages；也可部署到 Netlify、Vercel 或公司內部伺服器） |
+
+各平台的完整步驟與驗證狀態見 [platforms/README.md](platforms/README.md)。
+
 ## 線上執行模擬
+
+公開網址（不需登入）：https://cschangtw.github.io/AEC-Schedule/ ，示範報告在 https://cschangtw.github.io/AEC-Schedule/reports/
 
 在 Claude.ai 上開啟「跨河橋梁進度模擬」：https://claude.ai/artifact/3v4CaLXsW9EhU3R2W6QJbR
 （目前為擁有者私人頁面，可在頁面右上角的分享選單開放給他人）
@@ -32,7 +46,7 @@
 - 輸入實際進度，產生預警分級與三種糾偏方案比較
 - 「要徑・甘特圖・網路圖」分頁可用切換鍵在節點圖(AON／PDM)與箭線圖(AOA／ADM)之間切換
 - 「進階分析」分頁：里程碑要徑、子計畫檢視、共用機具衝突與資源平衡、成本—工期趕工分析、單時／三時／機率工期估計
-- 複製 Microsoft Project XML（依子計畫→工作包分層）與 CSV
+- 「匯入・匯出」分頁：貼上 CSV 或 Excel 表格匯入作業清單；複製 Microsoft Project XML（依子計畫→工作包分層）與 CSV
 
 同一頁面的原始檔在 `simulator/index.html`，可直接用瀏覽器開啟。
 

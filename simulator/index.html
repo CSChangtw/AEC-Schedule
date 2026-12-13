@@ -100,7 +100,7 @@ textarea{width:100%;min-height:90px}
 <a href="#schedule" data-t="schedule">要徑・甘特圖・網路圖</a>
 <a href="#tracking" data-t="tracking">進度追蹤與糾偏</a>
 <a href="#adv" data-t="adv">進階分析</a>
-<a href="#export" data-t="export">匯出</a>
+<a href="#export" data-t="export">匯入・匯出</a>
 </div></nav>
 
 <main class="band"><div class="wrap">
@@ -162,6 +162,10 @@ textarea{width:100%;min-height:90px}
 </section>
 
 <section id="s-export" hidden>
+<div class="card"><h2>匯入作業清單（CSV）</h2>
+<p class="note">貼上 CSV 或從 Excel 複製的表格（第一列為欄名）。必要欄位：作業ID、作業名稱；其餘可用欄位：工作包、單位、工程量、班組日產能、班組數量、工期、緊前作業、資料來源、子計畫、資源、直接成本、趕工工期、趕工成本、樂觀工期、最可能工期、悲觀工期、目標日期。空白或「待確認」的欄位不會自動補值。上方橋梁立面動畫為跨河橋梁示範專用，匯入其他工程時請以甘特圖與網路圖為準。</p>
+<textarea id="imp" placeholder="作業ID,作業名稱,工作包,工程量,單位,班組日產能,班組數量,工期,緊前作業&#10;A,測量放樣,施工準備,,,,,5,&#10;B,基礎開挖,基礎工程,600,m3,100,2,,A" style="min-height:140px;font-family:monospace;font-size:13px"></textarea>
+<div class="row"><button type="button" class="pri" id="impgo">取代目前作業清單</button><span class="note" id="impmsg" role="status"></span></div></div>
 <div class="card"><h2>Microsoft Project XML</h2>
 <p class="note">複製後存成 .xml 檔，在 Project 選「開啟」→ 檔案類型「XML 格式」即可匯入（含工作包摘要作業、FS/SS/FF/SF 關係與搭接、工程日曆）。</p>
 <div class="row"><button type="button" class="pri" data-copy="xml">複製 XML</button><span class="note" id="cx"></span></div>
@@ -834,6 +838,28 @@ const stop=()=>{clearInterval(playing);playing=null;$('play').textContent='▶ �
 $('play').addEventListener('click',()=>{if(playing)return stop();const r=$('day');if(+r.value>=+r.max)r.value=0;$('play').textContent='❚❚ 暫停';
   const fast=matchMedia('(prefers-reduced-motion: reduce)').matches;
   playing=setInterval(()=>{r.value=Math.min(+r.max,+r.value+(fast?10:1));renderStage();if(+r.value>=+r.max)stop()},fast?400:90)});
+
+// ---- 匯入作業清單（CSV／Excel 貼上） ----
+const IMPCOL={id:['作業ID','ID','編號','作業編號','任務ID'],name:['作業名稱','施工作業','名稱','任務名稱'],pkg:['工作包','分項'],unit:['單位'],qty:['工程量','數量'],rate:['班組日產能','日產能','產能'],crews:['班組數量','班組數','班組'],dur:['工期','工期(工作天)','工期（工作天）','工作天'],preds:['緊前作業','前置作業','緊前任務'],src:['資料來源','來源','依據'],sub:['子計畫','次計畫'],res:['資源','共用資源','機具'],cost:['直接成本','正常成本','成本'],cdur:['趕工工期','最短工期'],ccost:['趕工成本'],a:['樂觀工期','樂觀時間'],m:['最可能工期','最可能時間'],b:['悲觀工期','悲觀時間'],target:['目標日期','里程碑目標日','契約節點日']};
+function parseTable(txt){const sep=txt.split('\n')[0].includes('\t')?'\t':',';const rows=[];let row=[],cell='',inq=false;
+  for(let i=0;i<txt.length;i++){const c=txt[i];
+    if(inq){if(c==='"'){if(txt[i+1]==='"'){cell+='"';i++}else inq=false}else cell+=c}
+    else if(c==='"'&&cell==='')inq=true;else if(c===sep){row.push(cell);cell=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&txt[i+1]==='\n')i++;row.push(cell);cell='';if(row.some(x=>x.trim()))rows.push(row);row=[]}
+    else cell+=c}
+  row.push(cell);if(row.some(x=>x.trim()))rows.push(row);return rows}
+$('impgo').addEventListener('click',()=>{const msg=$('impmsg'),rows=parseTable($('imp').value.replace(/^\ufeff/,''));
+  if(rows.length<2){msg.textContent='請貼上含欄名與至少一列作業的表格。';return}
+  const hdr=rows[0].map(h=>h.trim()),idx={};for(const[k,al]of Object.entries(IMPCOL)){const j=hdr.findIndex(h=>al.includes(h));if(j>=0)idx[k]=j}
+  if(idx.id==null||idx.name==null){msg.textContent='缺少「作業ID」或「作業名稱」欄。';return}
+  const seen=new Set(),dup=[],tasks=[];
+  for(const r of rows.slice(1)){const t={id:'',pkg:'',name:'',unit:'',qty:'',rate:'',crews:'',dur:'',preds:'',src:'',sub:'',res:'',cost:'',cdur:'',ccost:'',a:'',m:'',b:'',target:''};
+    for(const[k,j]of Object.entries(idx))t[k]=(r[j]??'').trim();
+    if(!t.id)continue;if(seen.has(t.id))dup.push(t.id);seen.add(t.id);
+    tasks.push(t)}
+  if(dup.length){msg.textContent='作業ID 重複：'+[...new Set(dup)].join('、')+'，未匯入。';return}
+  if(!tasks.length){msg.textContent='沒有可匯入的作業。';return}
+  push();S.tasks=tasks;all();msg.textContent=`已匯入 ${tasks.length} 項作業`+(idx.dur==null&&idx.qty==null?'（未含工期或工程量欄，工期標為待確認）':'')+'。可在「作業與工期」分頁檢查，按「復原」可還原。'});
 document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{const id=b.dataset.copy,out=$(id==='xml'?'cx':'cc');
   try{await navigator.clipboard.writeText($(id).value);out.textContent='已複製'}catch(e){$(id).select();out.textContent='請按 Ctrl+C 複製已選取的內容'}}));
 const route=()=>{const h=(location.hash||'#tasks').slice(1);const t=['tasks','schedule','tracking','adv','export'].includes(h)?h:'tasks';
