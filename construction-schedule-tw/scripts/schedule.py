@@ -2,12 +2,12 @@
 """工程進度規劃助理 — 命令列工具
 
 子命令：
-  template   產生輸入範本（任務清單＋實際進度＋填寫說明，附跨河橋梁示範資料）
+  template   產生輸入範本（作業清單＋實際進度＋填寫說明，附跨河橋梁示範資料）
   inventory  掃描專案資料夾，產出資料索引表與缺失資訊清單
-  plan       工期計算 → 邏輯檢查 → CPM 關鍵線路 → Excel／Project XML／HTML 報告
-  split      主計畫拆成次計畫（含介面任務）
+  plan       工期計算 → 邏輯檢查 → CPM 要徑 → Excel／Project XML／HTML 報告
+  split      主計畫拆成次計畫（含介面作業）
   merge      多個次計畫合併為主計畫
-  track      以基準計畫比對實際進度：偏差分析、預警分級、糾偏方案、預測橫道圖
+  track      以基準計畫比對實際進度：偏差分析、預警分級、糾偏方案、預測甘特圖
 
 範例：
   python3 schedule.py template 範本.xlsx
@@ -39,9 +39,9 @@ def workdays_label(wd: set[int]) -> str:
 
 # 示範案例：跨河橋梁 120 m（3 跨 × 40 m 預力混凝土 I 型梁，2 橋台＋2 河中橋墩，橋寬 13 m）
 # 成本單位：萬元；三時估計單位：工作日。所有數值為操作練習用的假設值。
-_D = ["任務ID", "子計畫", "WBS編碼", "工作包", "任務名稱", "任務描述", "單位", "工程量", "班組日產能", "班組數量",
-      "工期", "緊前任務", "目標日期", "資源", "直接成本", "趕工工期", "趕工成本", "樂觀工期", "最可能工期",
-      "悲觀工期", "任務要求", "資料來源"]
+_D = ["作業ID", "子計畫", "WBS編碼", "工作包", "作業名稱", "作業描述", "單位", "工程量", "班組日產能", "班組數量",
+      "工期", "緊前作業", "目標日期", "資源", "直接成本", "趕工工期", "趕工成本", "樂觀工期", "最可能工期",
+      "悲觀工期", "作業要求", "資料來源"]
 _DEMO_ROWS = [
     ["A", "下部工程", "1.1", "施工準備", "施工準備及測量放樣", "控制點檢測、橋軸線與墩台放樣、工區佈置", "", "", "", "", 10, "",
      "", "", 120, 8, 160, "", "", "", "放樣成果經監造複測", "施工計畫書 §2.1"],
@@ -93,7 +93,7 @@ def cmd_template(a):
     wb = openpyxl.Workbook()
     head = PatternFill("solid", fgColor="FBEDE7")
     ws = wb.active
-    ws.title = "任務清單"
+    ws.title = "作業清單"
     from subplans import HEADERS as hdr
     ws.append(hdr)
     for r in ([] if a.blank else DEMO):
@@ -103,8 +103,8 @@ def cmd_template(a):
         c.alignment = Alignment(horizontal="center")
     from openpyxl.utils import get_column_letter
     for i, h in enumerate(hdr, 1):
-        ws.column_dimensions[get_column_letter(i)].width = {"任務名稱": 18, "任務描述": 24, "緊前任務": 14, "資源": 22,
-                                                            "任務要求": 22, "資料來源": 30, "備註": 18}.get(h, 9)
+        ws.column_dimensions[get_column_letter(i)].width = {"作業名稱": 18, "作業描述": 24, "緊前作業": 14, "資源": 22,
+                                                            "作業要求": 22, "資料來源": 30, "備註": 18}.get(h, 9)
     ws.freeze_panes = "B2"
 
     ws = wb.create_sheet("資源")
@@ -117,7 +117,7 @@ def cmd_template(a):
     ws.column_dimensions["C"].width = 24
 
     ws = wb.create_sheet("實際進度")
-    ws.append(["任務ID", "實際完成量", "完成百分比", "實際開始日", "實際完成日", "備註"])
+    ws.append(["作業ID", "實際完成量", "完成百分比", "實際開始日", "實際完成日", "備註"])
     for r in ([] if a.blank else PROGRESS_DEMO):
         ws.append(r)
     for c in ws[1]:
@@ -128,16 +128,16 @@ def cmd_template(a):
     ws = wb.create_sheet("填寫說明")
     notes = [
         ("欄位", "說明"),
-        ("任務ID", "唯一代碼，可用 A、B… 或 01、02…；不可重複"),
+        ("作業ID", "唯一代碼，可用 A、B… 或 01、02…；不可重複"),
         ("WBS編碼／工作包", "依專業或區域拆解，例 2.1／安裝施工；工作包會成為 Project 的摘要任務"),
         ("工程量／單位", "取自工程量清單；沒有依據請填「待確認」，不要估"),
         ("班組日產能", "單一班組每工作日完成量（與工程量同單位），依歷史資料或施工方案"),
         ("班組數量", "同時投入的班組數"),
         ("工期", "可直接填工作日數；留空時自動計算：工程量 ÷（班組日產能 × 班組數量），無條件進位。里程碑填 0"),
-        ("緊前任務", "多個以逗號分隔；預設 FS。可寫 B SS+2、C FF-1、D SF（FS 完成-開始／SS 開始-開始／FF 完成-完成／SF 開始-完成）"),
+        ("緊前作業", "多個以逗號分隔；預設 FS。可寫 B SS+2、C FF-1、D SF（FS 完成-開始／SS 開始-開始／FF 完成-完成／SF 開始-完成）"),
         ("資料來源", "每個數字的出處（檔名＋頁次/條次），供來源追溯表使用"),
         ("子計畫", "選填。主計畫可依此欄拆成次計畫（split），或由多個次計畫合併（merge）"),
-        ("最早開始日", "選填。不得早於此日開工（材料進場、許可取得、介面任務）"),
+        ("最早開始日", "選填。不得早於此日開工（材料進場、許可取得、介面作業）"),
         ("目標日期", "選填。里程碑或契約節點日，計算里程碑要徑與餘裕"),
         ("資源", "選填。共用機具／設備，例「履帶吊車×2, 全套管機×1」；可用數量填在「資源」工作表"),
         ("直接成本／趕工工期／趕工成本", "選填。用於成本工期分析：成本斜率 =（趕工成本 − 直接成本）÷（工期 − 趕工工期）"),
@@ -150,7 +150,7 @@ def cmd_template(a):
     ws.column_dimensions["A"].width = 18
     ws.column_dimensions["B"].width = 100
     dv = DataValidation(type="list", formula1='"FS,SS,FF,SF"', allow_blank=True)
-    wb["任務清單"].add_data_validation(dv)
+    wb["作業清單"].add_data_validation(dv)
     wb.save(a.out)
     print(f"已產生範本：{a.out}")
 
@@ -220,11 +220,11 @@ def build_calendar(a) -> tuple[WorkCalendar, list[dict]]:
     issues = []
     wd = parse_workdays(a.workdays or "1-5")
     if not a.workdays:
-        issues.append({"任務ID": "—", "任務名稱": "工作日曆", "欄位": "工作日",
+        issues.append({"作業ID": "—", "作業名稱": "工作日曆", "欄位": "工作日",
                        "問題": "未指定每週工作日，暫採週一至週五，待確認", "等級": PENDING})
     hol = parse_dates(a.holidays)
     if not a.holidays:
-        issues.append({"任務ID": "—", "任務名稱": "工作日曆", "欄位": "假日",
+        issues.append({"作業ID": "—", "作業名稱": "工作日曆", "欄位": "假日",
                        "問題": "未提供國定假日／停工日清單，日曆未排除任何假日，待確認", "等級": PENDING})
     cal = WorkCalendar(parse_date(a.start), wd, hol, parse_dates(getattr(a, "makeup", None)))
     return cal, issues
@@ -244,7 +244,7 @@ def prepare(a):
     topo_order(tasks)  # 先檢查閉環
     issues += logic_checks(tasks)
     if not a.start:
-        issues.insert(0, {"任務ID": "—", "任務名稱": "開工日期", "欄位": "開工日",
+        issues.insert(0, {"作業ID": "—", "作業名稱": "開工日期", "欄位": "開工日",
                           "問題": "未提供開工日期，無法換算日曆日期（不自行假設）", "等級": PENDING})
     meta = {"project": a.project or Path(a.input).stem, "method": method, "method_zh": METHOD_ZH[method]}
     if any(t.duration is None for t in tasks) or not a.start:
@@ -268,11 +268,11 @@ def advanced(tasks, cal, total, issues, meta, caps, a):
     try:
         adv["aoa"] = AOA(tasks)
     except Exception as e:  # pragma: no cover
-        issues.append({"任務ID": "—", "任務名稱": "AOA", "欄位": "雙代號網路圖", "問題": f"無法轉換：{e}", "等級": "複核"})
+        issues.append({"作業ID": "—", "作業名稱": "AOA", "欄位": "雙代號網路圖", "問題": f"無法轉換：{e}", "等級": "複核"})
     adv["milestones"] = milestones(tasks, cal)
     for m in adv["milestones"]:
         if m["餘裕"] is not None and m["餘裕"] < 0:
-            issues.insert(0, {"任務ID": m["任務ID"], "任務名稱": m["里程碑"], "欄位": "目標日期",
+            issues.insert(0, {"作業ID": m["作業ID"], "作業名稱": m["里程碑"], "欄位": "目標日期",
                               "問題": f"預計 {m['預計日期']} 達成，晚於目標 {m['目標日期']}（{m['狀態']}）", "等級": "複核"})
     if any(t.resources for t in tasks):
         adv["res"] = resources(tasks, total, caps)
@@ -292,7 +292,7 @@ def advanced(tasks, cal, total, issues, meta, caps, a):
         adv["cost"]["tasks"] = base
         adv["cost"]["indirect"] = ind
         if ind is None:
-            issues.append({"任務ID": "—", "任務名稱": "成本工期", "欄位": "間接成本",
+            issues.append({"作業ID": "—", "作業名稱": "成本工期", "欄位": "間接成本",
                            "問題": "未提供每日間接成本（--indirect-cost），只能算最短工期，無法求最低成本工期", "等級": PENDING})
     has3 = any(t.te is not None for t in tasks)
     target = a.contract_days
@@ -301,17 +301,17 @@ def advanced(tasks, cal, total, issues, meta, caps, a):
         if meta["method"] == "mc":
             adv["mc"] = montecarlo(tasks, target, runs=a.runs)
     elif meta["method"] in ("pert", "mc"):
-        issues.append({"任務ID": "—", "任務名稱": "工期估計", "欄位": "三時估計",
-                       "問題": "選擇三時／機率估計，但沒有任務填寫樂觀／最可能／悲觀工期", "等級": PENDING})
+        issues.append({"作業ID": "—", "作業名稱": "工期估計", "欄位": "三時估計",
+                       "問題": "選擇三時／機率估計，但沒有作業填寫樂觀／最可能／悲觀工期", "等級": PENDING})
     subs = {}
     for t in tasks:
         if t.sub:
             subs.setdefault(t.sub, []).append(t)
     if subs:
-        adv["subs"] = [{"子計畫": k, "任務數": len(v), "開始": cal.start_date(min(v, key=lambda x: x.es)),
+        adv["subs"] = [{"子計畫": k, "作業數": len(v), "開始": cal.start_date(min(v, key=lambda x: x.es)),
                         "完成": cal.finish_date(max(v, key=lambda x: x.ef)),
                         "工期": max(t.ef for t in v) - min(t.es for t in v),
-                        "關鍵任務": "、".join(t.id for t in v if t.critical) or "—",
+                        "要徑作業": "、".join(t.id for t in v if t.critical) or "—",
                         "介面": "、".join(sorted({f"{l.pred}→{t.id}" for t in v for l in t.preds
                                                   if next((x.sub for x in tasks if x.id == l.pred), k) != k})) or "—"}
                        for k, v in subs.items()]
@@ -333,15 +333,16 @@ def cmd_plan(a):
         print("⚠ 尚有待確認資料，已輸出工期計算表與待確認清單，未進行排程：")
         for i in issues:
             if i["等級"] == PENDING:
-                print(f"  - [{i['任務ID']}] {i['欄位']}：{i['問題']}")
+                print(f"  - [{i['作業ID']}] {i['欄位']}：{i['問題']}")
         print(f"檔案：{out / '進度計畫.xlsx'}")
         return 2
     if a.contract_days and total > a.contract_days:
-        issues.insert(0, {"任務ID": "—", "任務名稱": "合約工期", "欄位": "總工期",
+        issues.insert(0, {"作業ID": "—", "作業名稱": "合約工期", "欄位": "總工期",
                           "問題": f"計算總工期 {total} 工作日，超過合約 {a.contract_days} 工作日 {total - a.contract_days} 天",
                           "等級": "複核"})
     adv = advanced(tasks, cal, total, issues, meta, caps, a)
     meta["contract_days"] = a.contract_days
+    meta["network"] = getattr(a, "network", "aon")
     write_plan_xlsx(out / "進度計畫.xlsx", tasks, cal, total, issues, meta, adv)
     write_msp_xml(out / "進度計畫_MSProject.xml", tasks, cal, meta)
     write_plan_html(out / "進度計畫報告.html", tasks, cal, total, issues, meta, adv)
@@ -349,9 +350,9 @@ def cmd_plan(a):
 
     chains = critical_chains(tasks)
     print(f"專案：{meta['project']}（工期估計：{meta['method_zh']}）")
-    print(f"任務 {len(tasks)} 項｜總工期 {total} 個工作日｜{cal.start} → {cal.day(total - 1)}（{meta['workdays_label']}）")
-    print("關鍵線路：" + "；".join("→".join(c) for c in chains))
-    print("\nID  任務                工期  ES  EF  LS  LF  TF  關鍵")
+    print(f"作業 {len(tasks)} 項｜總工期 {total} 個工作日｜{cal.start} → {cal.day(total - 1)}（{meta['workdays_label']}）")
+    print("要徑：" + "；".join("→".join(c) for c in chains))
+    print("\nID  作業                工期  ES  EF  LS  LF  TF  要徑")
     for t in sorted(tasks, key=lambda x: (x.es, x.ef)):
         es = t.es + 1 if t.duration else t.es
         ls = t.ls + 1 if t.duration else t.ls
@@ -361,7 +362,7 @@ def cmd_plan(a):
               f"{sum(1 for x in adv['aoa'].arcs if x.kind != 'act')} 條虛／時距／搭接箭線；總工期 {adv['aoa'].total:g}")
     for m in adv.get("milestones", []):
         tgt = f"，目標 {m['目標日期']}（{m['狀態']}，餘裕 {m['餘裕']} 天）" if m["目標日期"] else ""
-        print(f"里程碑 {m['任務ID']} {m['里程碑']}：第 {m['累計工期']} 工作日 {m['預計日期']}{tgt}；要徑 {'→'.join(m['要徑'])}")
+        print(f"里程碑 {m['作業ID']} {m['里程碑']}：第 {m['累計工期']} 工作日 {m['預計日期']}{tgt}；要徑 {'→'.join(m['要徑'])}")
     r = adv.get("res")
     if r:
         for c in r["conflicts"]:
@@ -369,7 +370,7 @@ def cmd_plan(a):
             print(f"資源衝突：{c['資源']} 第 {c['起']}–{c['迄']} 天 需求 {c['需求峰值']:g} > 可用 {c['可用']:g}；工項 {names}")
         if "leveled" in r:
             lv = r["leveled"]
-            mv = "、".join(f"{m['任務'].id} 延後 {m['延後']} 天{'（在時差內）' if m['在時差內'] else '（超出時差）'}" for m in lv["moved"])
+            mv = "、".join(f"{m['作業'].id} 延後 {m['延後']} 天{'（在時差內）' if m['在時差內'] else '（超出時差）'}" for m in lv["moved"])
             print(f"資源平衡後總工期 {lv['total']}：{mv}")
     c = adv.get("cost")
     if c:
@@ -388,7 +389,7 @@ def cmd_plan(a):
     if issues:
         print(f"\n待確認／複核 {len(issues)} 項：")
         for i in issues:
-            print(f"  - [{i['等級']}] {i['任務ID']} {i['欄位']}：{i['問題']}")
+            print(f"  - [{i['等級']}] {i['作業ID']} {i['欄位']}：{i['問題']}")
     print("\n輸出：")
     for f in ("進度計畫.xlsx", "進度計畫_MSProject.xml", "進度計畫報告.html", "基準計畫.json"):
         print(f"  {out / f}")
@@ -400,14 +401,14 @@ def cmd_split(a):
 
     tasks, cal, total, issues, meta, caps = prepare(a)
     if cal is None:
-        print("錯誤：主計畫仍有待確認資料或未提供開工日，無法排定介面任務日期", file=sys.stderr)
+        print("錯誤：主計畫仍有待確認資料或未提供開工日，無法排定介面作業日期", file=sys.stderr)
         return 2
     summary = split(a.input, tasks, cal, Path(a.out))
     print(f"主計畫總工期 {total} 工作日，拆成 {len(summary)} 個子計畫：")
     for s_ in summary:
-        print(f"  {s_['子計畫']}：{s_['任務數']} 項（介面任務 {s_['介面任務']}）{s_['開始']} → {s_['完成']}，"
-              f"{'含' if s_['含關鍵任務'] else '不含'}關鍵任務 → {s_['檔案']}")
-    print("各子計畫可獨立用 plan 排程；介面任務的最早開始日取自主計畫，日期會與主計畫一致。")
+        print(f"  {s_['子計畫']}：{s_['作業數']} 項（介面作業 {s_['介面作業']}）{s_['開始']} → {s_['完成']}，"
+              f"{'含' if s_['含要徑作業'] else '不含'}要徑作業 → {s_['檔案']}")
+    print("各子計畫可獨立用 plan 排程；介面作業的最早開始日取自主計畫，日期會與主計畫一致。")
     return 0
 
 
@@ -415,8 +416,8 @@ def cmd_merge(a):
     from subplans import merge
 
     res = merge(a.files, Path(a.out))
-    print(f"已合併 {len(res['plans'])} 個子計畫（{'、'.join(res['plans'])}），共 {res['tasks']} 項任務 → {a.out}")
-    print("任務ID " + ("已加上「子計畫代碼.」前綴（各子計畫 ID 有重複）" if res["prefixed"] else "維持原樣（無重複）"))
+    print(f"已合併 {len(res['plans'])} 個子計畫（{'、'.join(res['plans'])}），共 {res['tasks']} 項作業 → {a.out}")
+    print("作業ID " + ("已加上「子計畫代碼.」前綴（各子計畫 ID 有重複）" if res["prefixed"] else "維持原樣（無重複）"))
     for i in res["issues"]:
         print(f"  ⚠ {i}")
     print(f"下一步：python3 schedule.py plan {a.out} --start …")
@@ -462,8 +463,8 @@ def main(argv=None):
     i.add_argument("folder")
     i.add_argument("--out", default="輸出")
 
-    pl = sub.add_parser("plan", help="工期計算＋關鍵線路＋匯出")
-    pl.add_argument("input", help="任務清單 .xlsx 或 .csv")
+    pl = sub.add_parser("plan", help="工期計算＋要徑＋匯出")
+    pl.add_argument("input", help="作業清單 .xlsx 或 .csv")
     pl.add_argument("--start", help="開工日期 YYYY-MM-DD（未提供則只輸出工期計算與待確認清單）")
     pl.add_argument("--workdays", help="每週工作日，例 1-5、1-6（1=週一）")
     pl.add_argument("--holidays", help="假日：檔案路徑或以逗號分隔的日期")
@@ -474,6 +475,8 @@ def main(argv=None):
                     help="工期估計：single 單時（預設）、pert 三時估計、mc 機率工時（蒙地卡羅）")
     pl.add_argument("--runs", type=int, default=2000, help="蒙地卡羅模擬次數，預設 2000")
     pl.add_argument("--indirect-cost", type=float, help="每日間接成本（與直接成本同單位），用於最低成本工期")
+    pl.add_argument("--network", choices=["aon", "aoa"], default="aon",
+                    help="報告預設顯示的網路圖：aon 單代號（預設）、aoa 雙代號；報告內可用切換鍵切換")
     pl.add_argument("--out", default="輸出")
 
     sp = sub.add_parser("split", help="主計畫依「子計畫」欄（或工作包）拆成次計畫")

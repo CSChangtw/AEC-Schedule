@@ -22,7 +22,7 @@ class Arc:
     head: str
     length: float
     kind: str            # act 作業／dummy 虛作業／lag 時距／overlap 搭接
-    task: str = ""       # 作業或搭接所屬任務
+    task: str = ""       # 作業或搭接所屬作業
     label: str = ""
     display_tail: str = ""   # 繪圖用（搭接箭線的視覺起訖）
     display_head: str = ""
@@ -214,7 +214,7 @@ class AOA:
             else:
                 tf = self.lt[self.f(a.head)] - self.et[self.f(a.tail)] - a.length
             rows.append({"箭線": f"({i},{j})", "類型": kind[a.kind], "作業／關係": a.label or "—",
-                         "時間": a.length, "總時差": tf, "關鍵": "是" if tf <= 1e-9 else ""})
+                         "時間": a.length, "總時差": tf, "要徑": "是" if tf <= 1e-9 else ""})
         return rows
 
     def svg(self, cal=None) -> str:
@@ -223,7 +223,7 @@ class AOA:
         width = max(900, min(2200, int(n_total * 14) + left + right))
         X = lambda t: left + (width - left - right) * t / n_total
         crit_node = {n: abs(self.lt[n] - self.et[n]) < 1e-9 for n in self.order}
-        # 分配列（lane）：關鍵事件優先放在中線
+        # 分配列（lane）：要徑事件優先放在中線
         lanes: dict[int, list[float]] = {}
         lane_of = {}
         segs: dict[int, list[tuple[float, float]]] = {}

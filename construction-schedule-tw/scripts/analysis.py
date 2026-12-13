@@ -21,7 +21,7 @@ def _tight(t: Task, p: Task, l) -> bool:
 # ================================================================ 里程碑
 
 def driving_path(tasks: list[Task], tid: str) -> list[str]:
-    """由某任務往回追溯「控制其時間」的緊前任務鏈（里程碑要徑）。"""
+    """由某作業往回追溯「控制其時間」的緊前作業鏈（里程碑要徑）。"""
     by = {t.id: t for t in tasks}
     path = [tid]
     cur = by[tid]
@@ -37,14 +37,14 @@ def driving_path(tasks: list[Task], tid: str) -> list[str]:
 
 
 def milestones(tasks: list[Task], cal) -> list[dict]:
-    """工期 0 的任務，以及有「目標日期」的任務，都列入里程碑分析。"""
+    """工期 0 的作業，以及有「目標日期」的作業，都列入里程碑分析。"""
     rows = []
     for t in sorted(tasks, key=lambda x: x.ef):
         if not (t.milestone or t.target):
             continue
         at = t.ef
         date = cal.finish_date(t)
-        row = {"任務ID": t.id, "里程碑": t.name, "累計工期": at, "預計日期": date,
+        row = {"作業ID": t.id, "里程碑": t.name, "累計工期": at, "預計日期": date,
                "目標日期": t.target, "目標工作日": None, "餘裕": None, "狀態": "—",
                "要徑": driving_path(tasks, t.id), "總時差": t.tf}
         if t.target:
@@ -117,7 +117,7 @@ def resources(tasks: list[Task], total: int, caps: dict) -> dict:
     for r in names:
         cap = caps.get(r)
         if cap is None:
-            out["issues"].append({"任務ID": "—", "任務名稱": r, "欄位": "資源可用數量",
+            out["issues"].append({"作業ID": "—", "作業名稱": r, "欄位": "資源可用數量",
                                   "問題": f"資源「{r}」未提供可用數量，無法檢查衝突", "等級": PENDING})
             continue
         days = [d for d, v in enumerate(prof[r]) if v > cap + EPS]
@@ -135,7 +135,7 @@ def resources(tasks: list[Task], total: int, caps: dict) -> dict:
                                          "可用": cap, "工項": users})
     for t in tasks:
         for r, q in t.resources.items():
-            out["items"].append({"資源": r, "任務": t, "數量": q, "可調度": t.tf > EPS,
+            out["items"].append({"資源": r, "作業": t, "數量": q, "可調度": t.tf > EPS,
                                  "調度範圍": (t.es, t.ls)})
     if out["conflicts"] and all(caps.get(r) for r in names):
         lv, ltotal = level(tasks, caps)
@@ -144,7 +144,7 @@ def resources(tasks: list[Task], total: int, caps: dict) -> dict:
         for t in lv:
             sh = t.es - by[t.id].es
             if sh:
-                moved.append({"任務": by[t.id], "延後": sh, "在時差內": sh <= by[t.id].tf})
+                moved.append({"作業": by[t.id], "延後": sh, "在時差內": sh <= by[t.id].tf})
         out["leveled"] = {"tasks": lv, "total": ltotal, "moved": moved,
                           "profile": resource_profile(lv, max(ltotal, total))}
     return out
@@ -277,7 +277,7 @@ def pert(tasks: list[Task], target: float | None) -> dict:
     out = {"TE": TE, "sigma": sd, "path": best, "rows": [], "target": target}
     for t in work:
         if t.te is not None:
-            out["rows"].append({"任務": t, "a": t.opt, "m": t.likely, "b": t.pess, "te": t.te,
+            out["rows"].append({"作業": t, "a": t.opt, "m": t.likely, "b": t.pess, "te": t.te,
                                 "sigma": t.sigma, "var": t.sigma ** 2, "on_path": t.id in best})
     if target is not None:
         out["p_target"] = _phi((target - TE) / sd) if sd > 0 else (1.0 if target >= TE else 0.0)

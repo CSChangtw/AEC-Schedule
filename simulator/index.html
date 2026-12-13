@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>跨河橋梁進度模擬</title>
-<meta name="claude:search" content="施工進度計畫的互動模擬器：編輯任務、工程量與班組產能，自動計算工期與關鍵線路（CPM），橋梁立面圖隨模擬日逐步施工。可輸入實際進度做偏差分析、預警分級與糾偏方案比較，並匯出 Microsoft Project XML。另有雙代號 AOA 網路圖、里程碑要徑、子計畫、共用機具衝突與資源平衡、成本—工期趕工分析（最低成本與最短工期）、PERT 三時估計與蒙地卡羅完工機率。類似甘特圖、要徑法排程與進度追蹤工具。">
+<meta name="claude:search" content="施工進度計畫的互動模擬器：編輯作業、工程量與班組產能，自動計算工期與要徑（CPM），橋梁立面圖隨模擬日逐步施工。可輸入實際進度做偏差分析、預警分級與糾偏方案比較，並匯出 Microsoft Project XML。另有雙代號 AOA 網路圖、里程碑要徑、子計畫、共用機具衝突與資源平衡、成本—工期趕工分析（最低成本與最短工期）、PERT 三時估計與蒙地卡羅完工機率。類似甘特圖、要徑法排程與進度追蹤工具。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -27,7 +27,7 @@ button,.btn{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-ra
 button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.seg button{border:0;border-radius:0}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button{border:0;border-radius:0}.seg button[aria-pressed=true],.seg button[aria-selected=true]{background:var(--ink);color:var(--bg);font-weight:700}.seg button+button{border-left:1px solid var(--line)}
 .day{font-size:15px;color:var(--mute);min-width:190px}.day b{color:var(--ink);font-size:24px;margin-right:4px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px}
 .k{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
@@ -96,8 +96,8 @@ textarea{width:100%;min-height:90px}
 </div></header>
 
 <nav><div class="wrap">
-<a href="#tasks" data-t="tasks">任務與工期</a>
-<a href="#schedule" data-t="schedule">關鍵線路與橫道圖</a>
+<a href="#tasks" data-t="tasks">作業與工期</a>
+<a href="#schedule" data-t="schedule">要徑・甘特圖・網路圖</a>
 <a href="#tracking" data-t="tracking">進度追蹤與糾偏</a>
 <a href="#adv" data-t="adv">進階分析</a>
 <a href="#export" data-t="export">匯出</a>
@@ -117,19 +117,22 @@ textarea{width:100%;min-height:90px}
 </div>
 <div id="tmsg"></div>
 <div class="card">
-<h2>WBS 任務清單與工期計算</h2>
-<p class="note">工期留空時自動計算：工程量 ÷（班組日產能 × 班組數量），無條件進位。緊前任務寫法：B、C,D、C SS+6、F FS+7、C FF+4。工程量或產能不明請填「待確認」。</p>
+<h2>WBS 作業清單與工期計算</h2>
+<p class="note">工期留空時自動計算：工程量 ÷（班組日產能 × 班組數量），無條件進位。緊前作業寫法：B、C,D、C SS+6、F FS+7、C FF+4。工程量或產能不明請填「待確認」。</p>
 <div class="scroll"><table id="tt"></table></div>
-<div class="row" style="margin-top:12px"><button type="button" id="add">＋ 新增任務</button><button type="button" id="undo">↶ 復原</button><button type="button" id="reset">還原示範資料</button></div>
+<div class="row" style="margin-top:12px"><button type="button" id="add">＋ 新增作業</button><button type="button" id="undo">↶ 復原</button><button type="button" id="reset">還原示範資料</button></div>
 <p class="note">示範資料為操作練習用的假設數值，實際專案請依契約與設計文件填寫。</p>
 </div>
 </section>
 
 <section id="s-schedule" hidden>
-<div class="card"><h2>橫道圖（甘特圖）</h2><div class="gantt" id="gantt"></div>
-<p class="note">橘色＝關鍵任務、灰色＝非關鍵任務、細線＝總時差、◆＝里程碑。</p></div>
-<div class="card"><h2>關鍵線路計算表</h2><div class="scroll"><table id="cpm" class="stack"></table></div>
-<p class="note">ES、LS 為開始當日，EF、LF 為完成當日（第幾個工作日）；TF 總時差＝0 為關鍵任務。</p></div>
+<div class="card"><h2>甘特圖</h2><div class="gantt" id="gantt"></div>
+<p class="note">橘色＝要徑作業、灰色＝非要徑作業、細線＝總時差、◆＝里程碑。</p></div>
+<div class="card"><h2>施工網路圖</h2>
+<div class="seg" role="tablist" aria-label="網路圖表示法"><button type="button" role="tab" data-net="aon" aria-selected="true">單代號 AON／PDM（節點式）</button><button type="button" role="tab" data-net="aoa" aria-selected="false">雙代號 AOA／ADM（箭線式）</button></div>
+<div id="net" class="scroll" style="margin-top:12px"></div><div id="netNote"></div></div>
+<div class="card"><h2>要徑計算表</h2><div class="scroll"><table id="cpm" class="stack"></table></div>
+<p class="note">ES、LS 為開始當日，EF、LF 為完成當日（第幾個工作日）；TF 總時差＝0 為要徑作業。</p></div>
 </section>
 
 <section id="s-tracking" hidden>
@@ -138,7 +141,7 @@ textarea{width:100%;min-height:90px}
 <label class="f">中度預警門檻（百分點）<input id="warn" type="number" value="5" style="width:110px"></label>
 <label class="f">高度預警門檻（百分點）<input id="alert" type="number" value="15" style="width:110px"></label></div>
 <h2>實際進度回報</h2>
-<p class="note">有工程量的任務填實際完成量，沒有的填完成百分比。未回報的任務留空。</p>
+<p class="note">有工程量的作業填實際完成量，沒有的填完成百分比。未回報的作業留空。</p>
 <div class="scroll"><table id="pt"></table></div>
 </div>
 <div id="trk"></div>
@@ -163,7 +166,7 @@ textarea{width:100%;min-height:90px}
 <p class="note">複製後存成 .xml 檔，在 Project 選「開啟」→ 檔案類型「XML 格式」即可匯入（含工作包摘要任務、FS/SS/FF/SF 關係與搭接、工程日曆）。</p>
 <div class="row"><button type="button" class="pri" data-copy="xml">複製 XML</button><span class="note" id="cx"></span></div>
 <textarea id="xml" readonly style="min-height:200px;font-family:monospace;font-size:13px"></textarea></div>
-<div class="card"><h2>關鍵線路計算表（CSV）</h2>
+<div class="card"><h2>要徑計算表（CSV）</h2>
 <div class="row"><button type="button" class="pri" data-copy="csv">複製 CSV</button><span class="note" id="cc"></span></div>
 <textarea id="csv" readonly style="min-height:160px;font-family:monospace;font-size:13px"></textarea></div>
 </section>
@@ -217,7 +220,7 @@ function parsePreds(s){
   s=String(s||'').trim();if(!s||s==='—'||s==='無')return[];
   return s.split(/[,，、;；]+/).map(x=>x.trim()).filter(Boolean).map(x=>{
     const m=/^([^\s:：+\-]+?)\s*[:：]?\s*(FS|SS|FF|SF)?\s*([+-]\s*\d+)?\s*(天|d|日)?$/i.exec(x);
-    if(!m)throw new Error(`無法解析緊前任務「${x}」`);
+    if(!m)throw new Error(`無法解析緊前作業「${x}」`);
     return{p:m[1],t:(m[2]||'FS').toUpperCase(),l:m[3]?parseInt(m[3].replace(/\s/g,'')):0}});
 }
 const fmt=n=>Number.isInteger(n)?String(n):String(+n.toFixed(3));
@@ -225,7 +228,7 @@ function build(){
   const issues=[],tasks=[];const ids=new Set();
   for(const r of S.tasks){
     const id=String(r.id||'').trim();if(!id)continue;
-    if(ids.has(id))throw new Error(`任務ID 重複：${id}`);ids.add(id);
+    if(ids.has(id))throw new Error(`作業ID 重複：${id}`);ids.add(id);
     const t={id,name:r.name||id,pkg:r.pkg||'',unit:r.unit||'',src:r.src||'',qty:num(r.qty),rate:num(r.rate),crews:num(r.crews),preds:parsePreds(r.preds)};
     const given=num(r.dur);const calc=(t.qty!=null&&t.rate&&t.crews)?t.qty/(t.rate*t.crews):null;
     if(given!=null){t.dur=Math.ceil(given-1e-9);t.basis='直接填入';
@@ -243,7 +246,7 @@ function build(){
     if(t.cost!=null&&t.cdur!=null&&t.ccost!=null&&t.dur1!=null&&t.cdur<t.dur1)t.slope=(t.ccost-t.cost)/(t.dur1-t.cdur);
     tasks.push(t);
   }
-  for(const t of tasks)for(const l of t.preds){if(!ids.has(l.p))throw new Error(`任務 ${t.id} 的緊前任務 ${l.p} 不存在`);if(l.p===t.id)throw new Error(`任務 ${t.id} 不能以自己為緊前任務`)}
+  for(const t of tasks)for(const l of t.preds){if(!ids.has(l.p))throw new Error(`作業 ${t.id} 的緊前作業 ${l.p} 不存在`);if(l.p===t.id)throw new Error(`作業 ${t.id} 不能以自己為緊前作業`)}
   return{tasks,issues};
 }
 function topo(tasks){
@@ -252,7 +255,7 @@ function topo(tasks){
   tasks.forEach(t=>new Set(t.preds.map(l=>l.p)).forEach(p=>suc[p].push(t.id)));
   const q=tasks.filter(t=>!deg[t.id]).map(t=>t.id),out=[];
   while(q.length){const k=q.shift();out.push(by[k]);for(const s of suc[k])if(!--deg[s])q.push(s)}
-  if(out.length!==tasks.length)throw new Error('邏輯關係形成循環（閉環），涉及任務：'+tasks.filter(t=>deg[t.id]>0).map(t=>t.id).join('、'));
+  if(out.length!==tasks.length)throw new Error('邏輯關係形成循環（閉環），涉及作業：'+tasks.filter(t=>deg[t.id]>0).map(t=>t.id).join('、'));
   return out;
 }
 function cpm(tasks){
@@ -318,7 +321,7 @@ function analyze(base,total0,cal,prog,s,warn,alert){
     else if(dev==null&&slip>t.tf){lv='中';why=`受前序延誤影響，預計延後 ${slip} 天（TF=${t.tf}）`}
     else if(dev==null&&slip>0){lv='低';why=`受前序影響延後 ${slip} 天，仍在總時差內`}
     else if(dev==null){lv='—';why='尚未到計畫開工時間'}
-    else if(aff||(dev*100<=-alert&&t.tf===0)){lv='高';why=aff?'關鍵線路任務延誤，影響總工期':`關鍵任務偏差超過 ${alert} 個百分點`}
+    else if(aff||(dev*100<=-alert&&t.tf===0)){lv='高';why=aff?'要徑作業延誤，影響總工期':`要徑作業偏差超過 ${alert} 個百分點`}
     else if(dev*100<=-warn||slip>0){lv=(slip>0&&!(dev*100<=-warn)&&slip<=t.tf*0.5)?'低':'中';why=dev*100<=-warn?`進度偏差 ${Math.round(dev*100)} 個百分點，可能造成後續工序延遲`:`預計延後 ${slip} 天（TF=${t.tf}）`}
     else{lv='低';why='按計畫進行，無明顯風險'}
     return{t,plan,act,dev,f,slip,rem:rem[t.id],lv,why}});
@@ -605,49 +608,77 @@ function advanced(){
   if(ts.some(t=>Object.keys(t.res).length)){A.res=resources(ts,total,parseCaps(S.caps));if(A.res)M.issues.push(...A.res.issues)}
   if(ts.some(t=>t.slope!=null)){A.cost=crash(ts,num(S.indirect));if(num(S.indirect)==null)M.issues.push({id:'—',lv:'待確認',m:'未提供每日間接成本，只能算最短工期，無法求最低成本工期'})}
   if(ts.some(t=>t.te!=null)){A.pert=pert(ts,target);if(S.method==='mc')A.mc=mc(ts,target,Math.max(100,Math.min(20000,+S.runs||2000)))}
-  else if(S.method!=='single')M.issues.push({id:'—',lv:'待確認',m:'選擇三時／機率估計，但沒有任務填寫樂觀／最可能／悲觀工期'});
+  else if(S.method!=='single')M.issues.push({id:'—',lv:'待確認',m:'選擇三時／機率估計，但沒有作業填寫樂觀／最可能／悲觀工期'});
   const subs=[...new Set(ts.map(t=>t.sub).filter(Boolean))];
   if(subs.length){const sub=Object.fromEntries(ts.map(t=>[t.id,t.sub]));
     A.subs=subs.map(s=>{const v=ts.filter(t=>t.sub===s),a=Math.min(...v.map(t=>t.es)),b=Math.max(...v.map(t=>t.ef));
       return{s,v,a,b,crit:v.filter(t=>t.tf<=EPS).map(t=>t.id),iface:[...new Set(v.flatMap(t=>t.preds.filter(l=>sub[l.p]!==s).map(l=>`${l.p}→${t.id}`)))]}})}
   return A}
 
+
+function aonSVG(tasks){
+  const by=Object.fromEntries(tasks.map(t=>[t.id,t])),lv={};
+  for(const t of topo(tasks))lv[t.id]=Math.max(-1,...t.preds.map(l=>lv[l.p]))+1;
+  const cols={};tasks.forEach(t=>(cols[lv[t.id]]??=[]).push(t));Object.values(cols).forEach(c=>c.sort((a,b)=>(a.tf>EPS)-(b.tf>EPS)||a.es-b.es));
+  const nw=150,nh=78,gx=70,gy=26,mr=Math.max(...Object.values(cols).map(c=>c.length)),nc=Object.keys(cols).length,W=nc*(nw+gx)+20,H=mr*(nh+gy)+40,pos={};
+  for(const[c,it]of Object.entries(cols)){const off=(mr-it.length)*(nh+gy)/2;it.forEach((t,r)=>pos[t.id]=[20+c*(nw+gx),20+off+r*(nh+gy)])}
+  const AC='#f2600c',GR='#9aa3a6';
+  let o=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" font-size="11" style="font-family:inherit;display:block"><defs>${[['na',GR],['nc',AC]].map(([i,c])=>`<marker id="${i}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`).join('')}</defs>`;
+  for(const t of tasks){const gr={};t.preds.forEach(l=>(gr[l.p]??=[]).push(l));
+    for(const[pid,ls]of Object.entries(gr)){const p=by[pid],x1=pos[pid][0]+nw,y1=pos[pid][1]+nh/2,x2=pos[t.id][0],y2=pos[t.id][1]+nh/2;
+      const c=p.tf<=EPS&&t.tf<=EPS&&ls.some(l=>tight(t,p,l)),col=c?AC:GR,mx=(x1+x2)/2;
+      o+=`<path d="M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2-2} ${y2}" fill="none" stroke="${col}" stroke-width="${c?2.5:1.3}" marker-end="url(#${c?'nc':'na'})"/>`;
+      const lb=ls.filter(l=>l.t!=='FS'||l.l).map(l=>l.t+(l.l?(l.l>0?'+':'')+l.l:'')).join('／');
+      if(lb){const ly=(y1+y2)/2-6;o+=`<rect x="${mx-3.2*lb.length-4}" y="${ly-11}" width="${6.4*lb.length+8}" height="15" rx="3" style="fill:var(--panel)"/><text x="${mx}" y="${ly}" text-anchor="middle" fill="${col}" font-weight="700" font-size="10">${esc(lb)}</text>`}}}
+  for(const t of tasks){const[x,y]=pos[t.id],c=t.tf<=EPS;
+    o+=`<rect x="${x}" y="${y}" width="${nw}" height="${nh}" rx="8" style="fill:var(--panel);stroke:${c?AC:'var(--line)'}" stroke-width="${c?2:1.2}"/><path d="M${x} ${y+8} a8 8 0 0 1 8 -8 h${nw-16} a8 8 0 0 1 8 8 v14 h-${nw}z" style="fill:${c?AC:'var(--line)'}"/>`;
+    o+=`<text x="${x+8}" y="${y+16}" font-weight="700" style="fill:${c?'#fff':'var(--ink)'}"><title>${esc(t.id+' '+t.name)}</title>${esc(t.id)}　${esc(t.name.slice(0,8))}</text>`;
+    const cells=[['ES',t.dur?t.es+1:t.es],['工期',t.dur],['EF',t.ef],['LS',t.dur?t.ls+1:t.ls],['TF',t.tf],['LF',t.lf]],cw=nw/3;
+    cells.forEach(([k,v],i)=>{const cx=x+(i%3)*cw+cw/2,cy=y+38+Math.floor(i/3)*24;
+      o+=`<text x="${cx}" y="${cy}" text-anchor="middle" style="fill:var(--mute)" font-size="9">${k}</text><text x="${cx}" y="${cy+12}" text-anchor="middle" font-weight="700" style="fill:${k==='TF'&&t.tf<=EPS?AC:'var(--ink)'}">${g(v)}</text>`})}
+  return o+'</svg>'}
+function renderNet(){
+  const v=S.net==='aoa'?'aoa':'aon';document.querySelectorAll('[data-net]').forEach(b=>b.setAttribute('aria-selected',b.dataset.net===v));
+  if(M.err||M.blocked){$('net').innerHTML='';$('netNote').innerHTML='';return}
+  if(v==='aon'){$('net').innerHTML=aonSVG(M.tasks);
+    $('netNote').innerHTML='<p class="note">單代號（節點式）：方框為作業，內含 ES 最早開始、EF 最早完成、LS 最遲開始、LF 最遲完成、TF 總時差；箭線只表示邏輯關係，非 FS 的關係與搭接天數標在線上。橘色粗線為要徑。</p>';return}
+  const a=M.adv&&M.adv.aoa;
+  if(!a){$('net').innerHTML=`<div class="msg">${esc(M.adv&&M.adv.aoaErr||'無法轉換雙代號網路圖')}</div>`;$('netNote').innerHTML='';return}
+  $('net').innerHTML=aoaSVG(a,M.cal);
+  $('netNote').innerHTML=`<p class="note">雙代號（箭線式，時標）：圓圈為事件（編號 i&lt;j，下方為 ET／LT），實線箭線為作業，灰色虛線為虛作業或 FS 時距，青色虛線為 SS／FF／SF 搭接（FF 連兩完成事件、SF 由開始事件連到完成事件），菱形為里程碑事件。共 ${a.order.length} 個事件、${a.arcs.filter(x=>x.k==='act').length} 條作業箭線。</p>
+    <details><summary>事件表</summary><table><thead><tr><th>事件</th><th class="r">ET</th><th class="r">LT</th><th class="r">時差</th><th>說明</th></tr></thead><tbody>${a.order.map(k=>`<tr><td class="${a.lt[k]-a.et[k]<=EPS?'crit':''}">${a.no[k]}</td><td class="r">${g(a.et[k])}</td><td class="r">${g(a.lt[k])}</td><td class="r">${g(a.lt[k]-a.et[k])}</td><td>${k===a.f('START')?'開工':k===a.f('END')?'完工':a.ms[k]?'里程碑 '+esc(a.ms[k].join('、')):''}</td></tr>`).join('')}</tbody></table></details>`}
+
 function renderAdv(){
   const at=$('at');
   const cols=[['sub','子計畫'],['res','資源（名稱×數量）'],['cost','直接成本','n'],['cdur','趕工工期','n'],['ccost','趕工成本','n'],['a','樂觀 a','n'],['m','最可能 m','n'],['b','悲觀 b','n'],['target','目標日期','d']];
   const byId=Object.fromEntries((M.tasks||[]).map(t=>[t.id,t]));
-  at.innerHTML=`<thead><tr><th>任務</th>${cols.map(c=>`<th>${c[1]}</th>`).join('')}<th class="r">斜率／te</th></tr></thead><tbody>`+S.tasks.map((r,i)=>{const t=byId[String(r.id).trim()];
+  at.innerHTML=`<thead><tr><th>作業</th>${cols.map(c=>`<th>${c[1]}</th>`).join('')}<th class="r">斜率／te</th></tr></thead><tbody>`+S.tasks.map((r,i)=>{const t=byId[String(r.id).trim()];
     return`<tr><td style="white-space:nowrap"><b>${esc(r.id)}</b> <span class="note">${esc(String(r.name||'').slice(0,8))}</span></td>${cols.map(c=>`<td><input ${c[2]==='d'?'type="date"':''} class="${c[2]==='n'?'n':''}" data-i="${i}" data-k="${c[0]}" value="${esc(r[c[0]]??'')}" aria-label="${esc(r.id)} ${c[1]}" style="${c[0]==='res'?'min-width:190px':c[0]==='sub'?'min-width:110px':''}"></td>`).join('')}
     <td class="r note">${t?[t.slope!=null?`${g(t.slope)}/天`:'',t.te!=null?`te ${g(t.te)}`:''].filter(Boolean).join('<br>'):''}</td></tr>`}).join('')+'</tbody>';
   const box=$('adv');
-  if(M.err||M.blocked||!M.adv){box.innerHTML='<div class="card note">請先在「任務與工期」補齊待確認資料。</div>';return}
+  if(M.err||M.blocked||!M.adv){box.innerHTML='<div class="card note">請先在「作業與工期」補齊待確認資料。</div>';return}
   const A=M.adv,c=M.cal;let h='';
   // 工期估計
   if(A.pert){const P=A.pert,q=P.q;h+=`<div class="card"><h2>工期估計：${{single:'單時估計（目前排程）',pert:'三時估計（PERT）',mc:'機率工時（蒙地卡羅）'}[S.method]}</h2>
     <div class="kpis" style="margin:0 0 12px"><div class="k"><span class="num">${g(P.TE)}</span><span>PERT 期望總工期 TE（天）</span></div><div class="k"><span class="num">${P.sd.toFixed(2)}</span><span>要徑標準差 σ（天）</span></div>
     <div class="k"><span class="num">${q[80].toFixed(1)}／${q[90].toFixed(1)}</span><span>P80／P90（常態近似）</span></div>${P.p!=null?`<div class="k hot"><span class="num">${(P.p*100).toFixed(1)}%</span><span>${P.target} 天內完工機率（PERT）</span></div>`:''}</div>
-    <div class="scroll"><table class="stack"><thead><tr><th>任務</th><th class="r">a</th><th class="r">m</th><th class="r">b</th><th class="r">te=(a+4m+b)/6</th><th class="r">σ=(b−a)/6</th><th class="r">σ²</th></tr></thead><tbody>${P.rows.map(({t,on})=>`<tr><td class="${on?'crit':''}">${esc(t.id)} ${esc(t.name)}</td><td class="r">${g(t.a)}</td><td class="r">${g(t.m)}</td><td class="r">${g(t.b)}</td><td class="r">${t.te.toFixed(2)}</td><td class="r">${t.sig.toFixed(2)}</td><td class="r">${(t.sig**2).toFixed(2)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>作業</th><th class="r">a</th><th class="r">m</th><th class="r">b</th><th class="r">te=(a+4m+b)/6</th><th class="r">σ=(b−a)/6</th><th class="r">σ²</th></tr></thead><tbody>${P.rows.map(({t,on})=>`<tr><td class="${on?'crit':''}">${esc(t.id)} ${esc(t.name)}</td><td class="r">${g(t.a)}</td><td class="r">${g(t.m)}</td><td class="r">${g(t.b)}</td><td class="r">${t.te.toFixed(2)}</td><td class="r">${t.sig.toFixed(2)}</td><td class="r">${(t.sig**2).toFixed(2)}</td></tr>`).join('')}</tbody></table></div>
     <p class="note">橘色為 PERT 要徑（以不進位的 te 計算）：${esc(P.path.join('→'))}。完工機率 Z=(T−TE)/σ。${S.method==='single'?'目前排程採單時工期；切換為三時或機率估計後，排程工期改用 te 無條件進位。':'排程工期採 te 無條件進位的整數天。'}</p>`;
     if(A.mc){const m=A.mc,lo=Math.floor(m.min),hi=Math.floor(m.max),hist=Array(hi-lo+1).fill(0);m.tot.forEach(x=>hist[Math.floor(x)-lo]++);
       const mk=[[`P50 ${m.q[50].toFixed(1)}`,m.q[50],'var(--ink)'],[`P90 ${m.q[90].toFixed(1)}`,m.q[90],'var(--acc)']];if(P.target)mk.push([`合約 ${P.target}`,P.target,'var(--river)']);
       h+=`<h3 style="margin:16px 0 6px">蒙地卡羅模擬（${m.runs} 次，Beta-PERT 抽樣）</h3><div class="scroll">${barsSVG(hist,null,'var(--steel)','總工期分佈（次數）',{h:150,x0:lo,marks:mk,unit:'總工期'})}</div>
       <p>平均 <b>${m.mean.toFixed(1)}</b> 天；P10 ${m.q[10].toFixed(1)}、P50 ${m.q[50].toFixed(1)}、P80 <b>${m.q[80].toFixed(1)}</b>、P90 ${m.q[90].toFixed(1)}、P95 ${m.q[95].toFixed(1)} 天${m.p!=null?`；<b>${P.target} 天內完工機率 ${(m.p*100).toFixed(1)}%</b>`:''}。</p>
-      <details><summary>關鍵性指標（模擬中位於要徑的比例）</summary><table><tbody>${m.crit.filter(x=>x[1]>.001).map(([t,v])=>`<tr><td>${esc(t.id)} ${esc(t.name)}</td><td class="r">${Math.round(v*100)}%</td></tr>`).join('')}</tbody></table></details>`}
+      <details><summary>要徑指標（模擬中位於要徑的比例）</summary><table><tbody>${m.crit.filter(x=>x[1]>.001).map(([t,v])=>`<tr><td>${esc(t.id)} ${esc(t.name)}</td><td class="r">${Math.round(v*100)}%</td></tr>`).join('')}</tbody></table></details>`}
     else h+=`<p class="note">選「機率工時（蒙地卡羅）」可看工期分佈與 P80／P90。</p>`;
     h+='</div>'}
   // 里程碑
   if(A.ms.length)h+=`<div class="card"><h2>里程碑工期與要徑</h2><div class="scroll"><table class="stack"><thead><tr><th>里程碑</th><th class="r">累計工期</th><th>預計日期</th><th>目標日期</th><th class="r">餘裕</th><th>狀態</th><th>里程碑要徑</th></tr></thead><tbody>${A.ms.map(r=>`<tr><td><b>${esc(r.t.id)}</b> ${esc(r.t.name)}</td><td class="r">${r.at}</td><td>${fd(r.date)}</td><td>${r.t.target?fd(r.t.target):'—'}</td><td class="r">${r.slack??'—'}</td><td>${r.slack==null?'<span class="tag t-p">無目標</span>':r.slack>=0?'<span class="tag t-l">符合</span>':`<span class="tag t-h">落後 ${-r.slack} 天</span>`}</td><td>${esc(r.path.join(' → '))}</td></tr>`).join('')}</tbody></table></div>
     <p class="note">累計工期＝開工到里程碑的工作日數；餘裕＝目標日的工作日序號 − 累計工期。里程碑要徑是控制該里程碑日期的作業鏈，縮短其中作業才能讓里程碑提前。</p></div>`;
-  // AOA
-  if(A.aoa){const a=A.aoa;h+=`<div class="card"><h2>雙代號網路圖（AOA／ADM，時標）</h2><div class="scroll">${aoaSVG(a,c)}</div>
-    <p class="note">圓圈為事件（編號 i&lt;j，下方為 ET／LT），實線箭線為作業，灰色虛線為虛作業或 FS 時距，青色虛線為 SS／FF／SF 搭接（FF 連兩完成事件、SF 由開始事件連到完成事件），菱形為里程碑事件。共 ${a.order.length} 個事件、${a.arcs.filter(x=>x.k==='act').length} 條作業箭線。</p>
-    <details><summary>事件表</summary><table><thead><tr><th>事件</th><th class="r">ET</th><th class="r">LT</th><th class="r">時差</th><th>說明</th></tr></thead><tbody>${a.order.map(k=>`<tr><td class="${a.lt[k]-a.et[k]<=EPS?'crit':''}">${a.no[k]}</td><td class="r">${g(a.et[k])}</td><td class="r">${g(a.lt[k])}</td><td class="r">${g(a.lt[k]-a.et[k])}</td><td>${k===a.f('START')?'開工':k===a.f('END')?'完工':a.ms[k]?'里程碑 '+esc(a.ms[k].join('、')):''}</td></tr>`).join('')}</tbody></table></details></div>`}
-  else if(A.aoaErr)h+=`<div class="card msg">${esc(A.aoaErr)}</div>`;
   // 子計畫
   if(A.subs){const pick=S.subView&&A.subs.some(x=>x.s===S.subView)?S.subView:'';
     let gt=M.tasks;if(pick){const v=A.subs.find(x=>x.s===pick).v,ids=new Set(v.map(t=>t.id)),ext=new Set(v.flatMap(t=>t.preds.map(l=>l.p)).filter(id=>!ids.has(id)));
       gt=[...M.tasks.filter(t=>ext.has(t.id)).map(t=>({...t,name:'【介面】'+t.name})),...v]}
-    h+=`<div class="card"><h2>主計畫與子計畫</h2><div class="scroll"><table class="stack"><thead><tr><th>子計畫</th><th class="r">任務數</th><th>開始</th><th>完成</th><th class="r">跨度</th><th>關鍵任務</th><th>跨子計畫介面</th></tr></thead><tbody>${A.subs.map(x=>`<tr><td><b>${esc(x.s)}</b></td><td class="r">${x.v.length}</td><td>${fd(c.day(x.a))}</td><td>${fd(c.day(Math.max(x.b-1,0)))}</td><td class="r">${x.b-x.a}</td><td>${esc(x.crit.join('、')||'—')}</td><td>${esc(x.iface.join('、')||'—')}</td></tr>`).join('')}</tbody></table></div>
+    h+=`<div class="card"><h2>主計畫與子計畫</h2><div class="scroll"><table class="stack"><thead><tr><th>子計畫</th><th class="r">作業數</th><th>開始</th><th>完成</th><th class="r">跨度</th><th>要徑作業</th><th>跨子計畫介面</th></tr></thead><tbody>${A.subs.map(x=>`<tr><td><b>${esc(x.s)}</b></td><td class="r">${x.v.length}</td><td>${fd(c.day(x.a))}</td><td>${fd(c.day(Math.max(x.b-1,0)))}</td><td class="r">${x.b-x.a}</td><td>${esc(x.crit.join('、')||'—')}</td><td>${esc(x.iface.join('、')||'—')}</td></tr>`).join('')}</tbody></table></div>
     <div class="row" style="margin-top:12px"><label class="f">檢視<select id="subView"><option value="">主計畫（全部）</option>${A.subs.map(x=>`<option ${x.s===pick?'selected':''}>${esc(x.s)}</option>`).join('')}</select></label></div>
     <div class="gantt">${ganttHTML(gt,M.total)}</div>
     <p class="note">選擇子計畫時，其他子計畫的緊前作業以【介面】列出，日期取自主計畫。命令列工具可用 <code>split</code> 把主計畫拆成子計畫檔、<code>merge</code> 把多個子計畫合併回主計畫。</p></div>`}
@@ -658,7 +689,7 @@ function renderAdv(){
       if(R.lv){const L=R.lv;h+=`<p><b>資源平衡建議：</b>${L.moved.map(m=>`${esc(m.t.id)} 延後 ${m.sh} 天（${m.sh<=m.t.tf?'在時差內':'超出時差'}）`).join('、')||'不需移動'}；平衡後總工期 <b>${L.total}</b> 工作日（${L.total===M.total?'不影響總工期':'延長 '+(L.total-M.total)+' 天'}）。</p>
         <div class="scroll">${R.names.filter(n=>R.conf.some(x=>x.r===n)).map(n=>barsSVG(L.P[n],R.caps[n],'var(--ok)',n+'（平衡後）')).join('')}</div>`}}
     else h+='<p class="msg ok">各資源每日需求都在可用數量內，沒有衝突。</p>';
-    h+=`<details><summary>各資源使用工項</summary><table><thead><tr><th>資源</th><th>任務</th><th class="r">數量</th><th class="r">ES</th><th class="r">LS</th><th class="r">TF</th><th>調度</th></tr></thead><tbody>${R.names.flatMap(n=>M.tasks.filter(t=>t.res[n]).sort((a,b)=>a.es-b.es).map(t=>`<tr><td>${esc(n)}</td><td>${esc(t.id)} ${esc(t.name)}</td><td class="r">${g(t.res[n])}</td><td class="r">${t.es+1}</td><td class="r">${t.ls+1}</td><td class="r">${g(t.tf)}</td><td>${t.tf>EPS?'<span class="tag t-l">可調度</span>':'<span class="tag t-h">要徑</span>'}</td></tr>`)).join('')}</tbody></table></details></div>`}
+    h+=`<details><summary>各資源使用工項</summary><table><thead><tr><th>資源</th><th>作業</th><th class="r">數量</th><th class="r">ES</th><th class="r">LS</th><th class="r">TF</th><th>調度</th></tr></thead><tbody>${R.names.flatMap(n=>M.tasks.filter(t=>t.res[n]).sort((a,b)=>a.es-b.es).map(t=>`<tr><td>${esc(n)}</td><td>${esc(t.id)} ${esc(t.name)}</td><td class="r">${g(t.res[n])}</td><td class="r">${t.es+1}</td><td class="r">${t.ls+1}</td><td class="r">${g(t.tf)}</td><td>${t.tf>EPS?'<span class="tag t-l">可調度</span>':'<span class="tag t-h">要徑</span>'}</td></tr>`)).join('')}</tbody></table></details></div>`}
   // 成本
   const C=A.cost;if(C){const box=(tt,s,nt)=>`<div class="k ${tt==='最低總成本工期'?'hot':''}"><span>${tt}</span><span class="num">${s?s.T+' 天':'待確認'}</span><span>${s?`直接 ${money(s.dc)}${s.tc!=null?`・總成本 ${money(s.tc)}`:''}`:'未提供每日間接成本'}</span>${s?`<div class="note" style="color:var(--ink)">要徑：${esc(s.paths.map(p=>p.join('→')).join('；'))}</div>`:''}<div class="note">${nt}</div></div>`;
     h+=`<div class="card"><h2>成本與工期：最低成本要徑、最短工期要徑</h2><div class="kpis" style="margin:0 0 12px">${box('正常工期',C.normal,'全部作業採正常工期與正常成本')}${box('最低總成本工期',C.best,C.ind!=null?`直接成本＋每日間接 ${g(C.ind)}×工期 最小`:'')}${box('最短工期',C.short,`全部作業都趕工也只到 ${C.allT} 天，直接成本卻達 ${money(C.allDirect)}`)}</div>
@@ -672,18 +703,18 @@ function renderAdv(){
 /* ---------- 繪製 ---------- */
 const tagCls={'高':'t-h','中':'t-m','低':'t-l','—':'t-p','待確認':'t-p','複核':'t-m'};
 function renderTasks(){
-  const cols=[['id','ID','id'],['pkg','工作包'],['name','任務名稱'],['qty','工程量','n'],['unit','單位','n'],['rate','日產能','n'],['crews','班組','n'],['dur','工期(填)','n']];
+  const cols=[['id','ID','id'],['pkg','工作包'],['name','作業名稱'],['qty','工程量','n'],['unit','單位','n'],['rate','日產能','n'],['crews','班組','n'],['dur','工期(填)','n']];
   const byId=Object.fromEntries((M.tasks||[]).map(t=>[t.id,t]));
-  $('tt').innerHTML=`<thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join('')}<th class="r">採用工期</th><th>緊前任務</th><th>資料來源</th><th></th></tr></thead><tbody>`+
+  $('tt').innerHTML=`<thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join('')}<th class="r">採用工期</th><th>緊前作業</th><th>資料來源</th><th></th></tr></thead><tbody>`+
     S.tasks.map((r,i)=>{const t=byId[String(r.id).trim()];return`<tr>${cols.map(c=>`<td><input class="${c[2]||''}" data-i="${i}" data-k="${c[0]}" value="${esc(r[c[0]])}" aria-label="${c[1]}"></td>`).join('')}
     <td class="r">${t?(t.dur==null?'<span class="tag t-p">待確認</span>':`<b class="num" style="font-size:20px">${t.dur}</b><div class="note">${esc(t.basis)}</div>`):''}</td>
-    <td><input data-i="${i}" data-k="preds" value="${esc(r.preds)}" aria-label="緊前任務" style="min-width:130px"></td>
+    <td><input data-i="${i}" data-k="preds" value="${esc(r.preds)}" aria-label="緊前作業" style="min-width:130px"></td>
     <td><input data-i="${i}" data-k="src" value="${esc(r.src)}" aria-label="資料來源" style="min-width:150px"></td>
-    <td><button type="button" data-del="${i}" aria-label="刪除任務">✕</button></td></tr>`}).join('')+'</tbody>';
+    <td><button type="button" data-del="${i}" aria-label="刪除作業">✕</button></td></tr>`}).join('')+'</tbody>';
   const iss=(M.issues||[]);
   $('tmsg').innerHTML=(M.err?`<div class="msg"><b>邏輯錯誤：</b>${esc(M.err)}</div>`:'')+
     (M.blocked&&!M.err?`<div class="msg"><b>尚有待確認資料，暫不排程。</b>補齊後會自動計算。</div>`:'')+
-    (iss.length?`<div class="card"><h2>待確認與複核事項（${iss.length}）</h2><table class="stack"><thead><tr><th>任務</th><th>等級</th><th>說明</th></tr></thead><tbody>${iss.map(x=>`<tr><td>${esc(x.id)}</td><td><span class="tag ${tagCls[x.lv]}">${x.lv}</span></td><td>${esc(x.m)}</td></tr>`).join('')}</tbody></table><p class="note">沒有明確依據的資料一律標記「待確認」，不自行補造工程量、產能或開工日期。</p></div>`:'');
+    (iss.length?`<div class="card"><h2>待確認與複核事項（${iss.length}）</h2><table class="stack"><thead><tr><th>作業</th><th>等級</th><th>說明</th></tr></thead><tbody>${iss.map(x=>`<tr><td>${esc(x.id)}</td><td><span class="tag ${tagCls[x.lv]}">${x.lv}</span></td><td>${esc(x.m)}</td></tr>`).join('')}</tbody></table><p class="note">沒有明確依據的資料一律標記「待確認」，不自行補造工程量、產能或開工日期。</p></div>`:'');
 }
 function ganttHTML(ts,total,opt={}){
   const pc=v=>(100*v/total).toFixed(3)+'%';const step=total>60?10:5;let ticks='';
@@ -696,17 +727,18 @@ function ganttHTML(ts,total,opt={}){
     return`<div class="g"><div class="lab"><b class="${t.tf<=0&&!t.done?'crit':''}">${esc(t.id)}</b> ${esc(t.name)} <span class="note">${lab}</span></div><div class="tr">${bar}${now}</div></div>`}).join('');
 }
 function renderSchedule(){
-  if(M.err||M.blocked){$('gantt').innerHTML='<p class="note">請先在「任務與工期」補齊待確認資料。</p>';$('cpm').innerHTML='';return}
+  if(M.err||M.blocked){$('gantt').innerHTML='<p class="note">請先在「作業與工期」補齊待確認資料。</p>';$('cpm').innerHTML='';renderNet();return}
   $('gantt').innerHTML=ganttHTML(M.tasks,M.total);
+  renderNet();
   const c=M.cal;
-  $('cpm').innerHTML=`<thead><tr><th>ID</th><th>施工任務</th><th class="r">工期</th><th>緊前</th><th class="r">ES</th><th class="r">EF</th><th class="r">LS</th><th class="r">LF</th><th class="r">TF</th><th>開始</th><th>完成</th></tr></thead><tbody>`+
+  $('cpm').innerHTML=`<thead><tr><th>ID</th><th>施工作業</th><th class="r">工期</th><th>緊前</th><th class="r">ES</th><th class="r">EF</th><th class="r">LS</th><th class="r">LF</th><th class="r">TF</th><th>開始</th><th>完成</th></tr></thead><tbody>`+
     [...M.tasks].sort((a,b)=>a.es-b.es).map(t=>`<tr><td class="${t.tf<=0?'crit':''}">${esc(t.id)}</td><td>${esc(t.name)}</td><td class="r">${t.dur}</td><td>${esc(t.preds.map(l=>l.p+(l.t!=='FS'||l.l?l.t:'')+(l.l?(l.l>0?'+':'')+l.l:'')).join(',')||'—')}</td>
     <td class="r">${t.dur?t.es+1:t.es}</td><td class="r">${t.ef}</td><td class="r">${t.dur?t.ls+1:t.ls}</td><td class="r">${t.lf}</td><td class="r ${t.tf<=0?'crit':''}">${t.tf}</td>
     <td>${fd(c.day(t.dur?t.es:Math.max(t.es-1,0)))}</td><td>${fd(c.day(Math.max(t.ef-1,0)))}</td></tr>`).join('')+'</tbody>';
 }
 function renderTracking(){
   const tasks=M.tasks||[];
-  $('pt').innerHTML=`<thead><tr><th>任務</th><th class="r">工程量</th><th>實際完成量／％</th><th>實際開始</th><th>實際完成</th></tr></thead><tbody>`+tasks.map(t=>{const r=S.prog[t.id]||{};
+  $('pt').innerHTML=`<thead><tr><th>作業</th><th class="r">工程量</th><th>實際完成量／％</th><th>實際開始</th><th>實際完成</th></tr></thead><tbody>`+tasks.map(t=>{const r=S.prog[t.id]||{};
     return`<tr><td><b>${esc(t.id)}</b> ${esc(t.name)}</td><td class="r">${t.qty!=null?esc(fmt(t.qty)+' '+t.unit):'—'}</td>
     <td><input class="n" data-p="${esc(t.id)}" data-k="v" value="${esc(r.v??'')}" aria-label="${esc(t.id)} 實際完成" placeholder="${t.qty!=null?'數量':'%'}"></td>
     <td><input type="date" data-p="${esc(t.id)}" data-k="start" value="${esc(r.start??'')}" aria-label="${esc(t.id)} 實際開始"></td>
@@ -719,15 +751,15 @@ function renderTracking(){
   $('trk').innerHTML=`<div class="kpis" style="margin:0 0 16px"><div class="k"><span class="num">${Math.round(actNow*100)}%</span><span>實際累計（計畫 ${Math.round(planNow*100)}%，依工期加權）</span></div>
   <div class="k hot"><span class="num">${M.total} → ${M.ftotal}</span><span>總工期：基準 → 預測（工作日）</span></div>
   <div class="k"><span class="num">${fd(M.cal.day(M.ftotal-1))}</span><span>預測完工日</span></div>
-  <div class="k"><span class="num">${rows.filter(r=>r.lv==='高').length} / ${rows.filter(r=>r.lv==='中').length}</span><span>高 / 中 預警任務</span></div></div>
-  <div class="card"><h2>預警清單（狀態日：第 ${M.s} 個工作日）</h2><table class="stack"><thead><tr><th>任務</th><th class="r">計畫</th><th class="r">實際</th><th class="r">完成日延後</th><th>等級</th><th>影響分析</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r.t.id)}</b> ${esc(r.t.name)}</td><td class="r">${Math.round(r.plan*100)}%</td><td class="r">${r.act==null?'未回報':Math.round(r.act*100)+'%'}</td><td class="r">${r.slip>0?'+':''}${r.slip}</td><td><span class="tag ${tagCls[r.lv]}">${r.lv}</span></td><td>${esc(r.why)}</td></tr>`).join('')}</tbody></table></div>
+  <div class="k"><span class="num">${rows.filter(r=>r.lv==='高').length} / ${rows.filter(r=>r.lv==='中').length}</span><span>高 / 中 預警作業</span></div></div>
+  <div class="card"><h2>預警清單（狀態日：第 ${M.s} 個工作日）</h2><table class="stack"><thead><tr><th>作業</th><th class="r">計畫</th><th class="r">實際</th><th class="r">完成日延後</th><th>等級</th><th>影響分析</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r.t.id)}</b> ${esc(r.t.name)}</td><td class="r">${Math.round(r.plan*100)}%</td><td class="r">${r.act==null?'未回報':Math.round(r.act*100)+'%'}</td><td class="r">${r.slip>0?'+':''}${r.slip}</td><td><span class="tag ${tagCls[r.lv]}">${r.lv}</span></td><td>${esc(r.why)}</td></tr>`).join('')}</tbody></table></div>
   ${R?`<div class="card"><h2>糾偏方案比較：${esc(R.t.id)} ${esc(R.t.name)}</h2><p>依實際日進度推估剩餘 <b>${R.rem}</b> 天；要回到基準完成日需在 <b>${R.target}</b> 天內完成。</p>
   <div class="bars"><div class="b"><span>基準計畫</span><div class="v" style="width:${100*M.total/mx}%;background:var(--line)"></div><b class="num">${M.total} 日</b></div>
   <div class="b"><span>不處理</span><div class="v" style="width:${100*M.ftotal/mx}%;background:var(--acc)"></div><b class="num">${M.ftotal} 日</b></div>
   ${R.opts.map(o=>`<div class="b"><span>${o.n}</span><div class="v ${o.tot===best?'best':''}" style="width:${100*o.tot/mx}%"></div><b class="num">${o.tot} 日</b></div>`).join('')}</div>
   <table class="stack"><thead><tr><th>方案</th><th>調整措施</th><th>評估</th></tr></thead><tbody>${R.opts.map(o=>`<tr><td><b>${o.n}</b></td><td>${esc(o.m)}</td><td>${esc(o.c)}</td></tr>`).join('')}</tbody></table>
-  <p class="note">糾偏方案為試算結果，須結合現場資源、邏輯關係與安全風險由工程師確認後，才可更新基準計畫。</p></div>`:'<div class="card msg ok">目前沒有需要糾偏的延誤任務。</div>'}
-  <div class="card"><h2>預測橫道圖</h2><div class="gantt">${ganttHTML(M.fc,M.ftotal,{s:M.s})}</div><p class="note">淺灰＝已完成、綠線＝已施作期間、虛線＝狀態日。</p></div>`;
+  <p class="note">糾偏方案為試算結果，須結合現場資源、邏輯關係與安全風險由工程師確認後，才可更新基準計畫。</p></div>`:'<div class="card msg ok">目前沒有需要糾偏的延誤作業。</div>'}
+  <div class="card"><h2>預測甘特圖</h2><div class="gantt">${ganttHTML(M.fc,M.ftotal,{s:M.s})}</div><p class="note">淺灰＝已完成、綠線＝已施作期間、虛線＝狀態日。</p></div>`;
 }
 function renderExport(){
   if(M.err||M.blocked){$('xml').value='（尚有待確認資料，無法匯出）';$('csv').value='';return}
@@ -739,7 +771,7 @@ function renderExport(){
   o+=`</WeekDays></Calendar></Calendars>\n<Tasks>\n`;let seq=0,nu=tasks.length+1;
   const T=(u,name,lv,on,s,f,d,ms,sum,links,notes)=>`<Task><UID>${u}</UID><ID>${++seq}</ID><Name>${x(name)}</Name><Type>1</Type><IsNull>0</IsNull><OutlineNumber>${on}</OutlineNumber><OutlineLevel>${lv}</OutlineLevel><Start>${s}</Start><Finish>${f}</Finish><Duration>PT${d*8}H0M0S</Duration><DurationFormat>7</DurationFormat><Milestone>${ms?1:0}</Milestone><Summary>${sum?1:0}</Summary><Manual>0</Manual>${notes?`<Notes>${x(notes)}</Notes>`:''}${(links||[]).map(l=>`<PredecessorLink><PredecessorUID>${uid[l.p]}</PredecessorUID><Type>${tc[l.t]}</Type><CrossProject>0</CrossProject><LinkLag>${l.l*4800}</LinkLag><LagFormat>7</LagFormat></PredecessorLink>`).join('')}</Task>\n`;
   let n=0;
-  const leaf=(t,lv,on)=>T(uid[t.id],t.name,lv,on,sd(t)+(t.dur?'T08:00:00':'T17:00:00'),fdt(t)+'T17:00:00',t.dur,!t.dur,false,t.preds,`任務ID：${t.id}；工期依據：${t.basis}；資料來源：${t.src||'待確認'}`);
+  const leaf=(t,lv,on)=>T(uid[t.id],t.name,lv,on,sd(t)+(t.dur?'T08:00:00':'T17:00:00'),fdt(t)+'T17:00:00',t.dur,!t.dur,false,t.preds,`作業ID：${t.id}；工期依據：${t.basis}；資料來源：${t.src||'待確認'}`);
   const sum=(nm,ms,lv,on)=>T(nu++,nm,lv,on,sd(ms.reduce((a,b)=>a.es<=b.es?a:b))+'T08:00:00',fdt(ms.reduce((a,b)=>a.ef>=b.ef?a:b))+'T17:00:00',Math.max(...ms.map(t=>t.ef))-Math.min(...ms.map(t=>t.es)),false,true);
   const grp=(ms,keys,lv,pre)=>{if(!keys.length){ms.forEach((t,k)=>o+=leaf(t,lv,pre+(k+1)));return}
     const key=keys[0],names=[...new Set(ms.map(t=>t[key]).filter(Boolean))];if(!names.length)return grp(ms,keys.slice(1),lv,pre);let k=0;
@@ -748,7 +780,7 @@ function renderExport(){
   grp(tasks,['sub','pkg'],1,'');
   $('xml').value=o+'</Tasks></Project>';
   const q=v=>/[",\n]/.test(v)?`"${String(v).replace(/"/g,'""')}"`:v;
-  $('csv').value=['任務ID,任務名稱,工期,緊前任務,ES,EF,LS,LF,TF,開始,完成,關鍵'].concat(tasks.map(t=>[t.id,t.name,t.dur,t.preds.map(l=>l.p+(l.t!=='FS'||l.l?l.t:'')+(l.l?(l.l>0?'+':'')+l.l:'')).join(' '),t.dur?t.es+1:t.es,t.ef,t.dur?t.ls+1:t.ls,t.lf,t.tf,sd(t),fdt(t),t.tf<=0?'是':'否'].map(q).join(','))).join('\n');
+  $('csv').value=['作業ID,作業名稱,工期,緊前作業,ES,EF,LS,LF,TF,開始,完成,要徑'].concat(tasks.map(t=>[t.id,t.name,t.dur,t.preds.map(l=>l.p+(l.t!=='FS'||l.l?l.t:'')+(l.l?(l.l>0?'+':'')+l.l:'')).join(' '),t.dur?t.es+1:t.es,t.ef,t.dur?t.ls+1:t.ls,t.lf,t.tf,sd(t),fdt(t),t.tf<=0?'是':'否'].map(q).join(','))).join('\n');
 }
 function pctAt(d){
   const P={};if(!M.tasks||M.blocked||M.err)return P;
@@ -770,12 +802,12 @@ function renderStage(){
   drawBridge(P,busy.length?'施工中：'+busy.slice(0,3).join('、'):(d>=tot&&tot?'全部完成':''));
   const k=[];
   if(M.err)k.push(`<div class="k hot"><span class="path">邏輯錯誤</span><span>${esc(M.err)}</span></div>`);
-  else if(M.blocked)k.push(`<div class="k hot"><span class="path">待確認資料未補齊</span><span>請到「任務與工期」查看</span></div>`);
+  else if(M.blocked)k.push(`<div class="k hot"><span class="path">待確認資料未補齊</span><span>請到「作業與工期」查看</span></div>`);
   else{const fc=mode==='fc'&&M.ftotal;const tt=fc?M.ftotal:M.total;
     k.push(`<div class="k hot"><span class="num">${tt}</span><span>${fc?'預測':''}總工期（工作日）</span></div>`,
     `<div class="k"><span class="num">${fd(M.cal.day(tt-1))}</span><span>${fc?'預測':'預計'}完工日</span></div>`,
     `<div class="k"><span class="num">${S.contract?(S.contract-tt>=0?S.contract-tt+' 天':'超出 '+(tt-S.contract)+' 天'):'—'}</span><span>距合約 ${S.contract||'—'} 日的餘裕</span></div>`,
-    `<div class="k"><span class="path">${esc(M.chain.join('-'))}</span><span>基準關鍵線路</span></div>`)}
+    `<div class="k"><span class="path">${esc(M.chain.join('-'))}</span><span>基準要徑</span></div>`)}
   $('kpis').innerHTML=k.join('');
 }
 function all(){compute();renderTasks();renderSchedule();renderTracking();renderAdv();renderExport();renderStage();save()}
@@ -791,11 +823,12 @@ $('tt').addEventListener('change',e=>{const el=e.target;if(el.dataset.i==null)re
 $('tt').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;push();S.tasks.splice(+b.dataset.del,1);all()});
 $('pt').addEventListener('change',e=>{const el=e.target;if(!el.dataset.p)return;push();(S.prog[el.dataset.p]??={})[el.dataset.k]=el.value;all()});
 $('add').addEventListener('click',()=>{push();const used=new Set(S.tasks.map(t=>t.id));let i=0,id;do{id='T'+(++i)}while(used.has(id));
-  const last=S.tasks[S.tasks.length-1];S.tasks.push({id,pkg:'',name:'新任務',unit:'',qty:'',rate:'',crews:'',dur:'待確認',preds:last?last.id:'',src:'',sub:last?last.sub||'':''});all()});
+  const last=S.tasks[S.tasks.length-1];S.tasks.push({id,pkg:'',name:'新作業',unit:'',qty:'',rate:'',crews:'',dur:'待確認',preds:last?last.id:'',src:'',sub:last?last.sub||'':''});all()});
 $('undo').addEventListener('click',()=>{const h=hist.pop();if(!h)return;S=JSON.parse(h);['proj','start','wd','contract','hol','sdate','method','runs','indirect','caps'].forEach(k=>$(k).value=S[k]??'');all()});
 $('reset').addEventListener('click',()=>{push();S=clone(PRESET);['proj','start','wd','contract','hol','sdate','method','runs','indirect','caps'].forEach(k=>$(k).value=S[k]??'');all()});
 $('day').addEventListener('input',renderStage);
 const setMode=m=>{mode=m;$('mBase').setAttribute('aria-pressed',m==='base');$('mFc').setAttribute('aria-pressed',m==='fc');renderStage()};
+document.querySelectorAll('[data-net]').forEach(b=>b.addEventListener('click',()=>{S.net=b.dataset.net;renderNet();save()}));
 $('mBase').addEventListener('click',()=>setMode('base'));$('mFc').addEventListener('click',()=>setMode('fc'));
 const stop=()=>{clearInterval(playing);playing=null;$('play').textContent='▶ 播放'};
 $('play').addEventListener('click',()=>{if(playing)return stop();const r=$('day');if(+r.value>=+r.max)r.value=0;$('play').textContent='❚❚ 暫停';

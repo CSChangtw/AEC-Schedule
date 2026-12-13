@@ -1,6 +1,6 @@
 """工程進度規劃助理：核心計算模組。
 
-負責：讀取任務表、解析緊前關係、計算工期、CPM（ES/EF/LS/LF/TF/FF）、
+負責：讀取作業表、解析緊前關係、計算工期、CPM（ES/EF/LS/LF/TF/FF）、
 工作日曆換算。所有缺漏資料一律標記「待確認」，不自行補造。
 """
 from __future__ import annotations
@@ -18,18 +18,18 @@ REL_ZH = {"FS": "完成-開始", "SS": "開始-開始", "FF": "完成-完成", "
 
 # 輸入欄位（繁中標題）與可接受的別名
 COLUMNS = {
-    "id": ["任務ID", "ID", "編號", "任務編號"],
-    "name": ["任務名稱", "施工任務", "名稱"],
-    "wbs": ["WBS編碼", "WBS", "任務編碼"],
+    "id": ["作業ID", "ID", "編號", "作業編號", "任務ID", "任務編號"],
+    "name": ["作業名稱", "施工作業", "名稱", "任務名稱", "施工任務"],
+    "wbs": ["WBS編碼", "WBS", "作業編碼", "任務編碼"],
     "package": ["工作包", "分項", "工作包名稱"],
-    "desc": ["任務描述", "工作內容", "描述"],
+    "desc": ["作業描述", "任務描述", "工作內容", "描述"],
     "unit": ["單位"],
     "qty": ["工程量", "數量"],
     "rate": ["班組日產能", "日產能", "產能"],
     "crews": ["班組數量", "班組數", "班組"],
     "duration": ["工期", "工期(工作天)", "工期（工作天）", "工作天"],
-    "preds": ["緊前任務", "前置任務", "緊前作業"],
-    "requirement": ["任務要求", "品質要求", "驗收要求"],
+    "preds": ["緊前作業", "前置任務", "緊前任務"],
+    "requirement": ["作業要求", "任務要求", "品質要求", "驗收要求"],
     "source": ["資料來源", "來源", "依據"],
     "note": ["備註", "說明"],
     # 進階欄位（皆為選填）
@@ -146,20 +146,22 @@ def _num(v):
         return float(m.group(1)) if m else None
 
 
-def read_rows(path: str | Path, sheet: str = "任務清單") -> list[dict]:
+def read_rows(path: str | Path, sheet: str = "作業清單") -> list[dict]:
     path = Path(path)
     if path.suffix.lower() in (".xlsx", ".xlsm"):
         import openpyxl
 
         wb = openpyxl.load_workbook(path, data_only=True)
-        ws = wb[sheet] if sheet in wb.sheetnames else wb.worksheets[0]
+        legacy = {"作業清單": "任務清單"}.get(sheet)  # 舊版範本的工作表名稱
+        ws = (wb[sheet] if sheet in wb.sheetnames else wb[legacy] if legacy in wb.sheetnames
+              else wb.worksheets[0])
         rows = list(ws.iter_rows(values_only=True))
-        # 找標題列：含「任務ID」或「ID」的第一列
+        # 找標題列：含「作業ID」或「ID」的第一列
         hdr_idx = next(
             (i for i, r in enumerate(rows) if any(_norm(c) in COLUMNS["id"] for c in r)), None
         )
         if hdr_idx is None:
-            raise ScheduleError("找不到標題列（需有「任務ID」欄）")
+            raise ScheduleError("找不到標題列（需有「作業ID」欄）")
         hdr = [_norm(c) for c in rows[hdr_idx]]
         out = []
         for r in rows[hdr_idx + 1 :]:
@@ -196,7 +198,7 @@ def parse_preds(text) -> list[Link]:
             continue
         m = _PRED_RE.match(part)
         if not m:
-            raise ScheduleError(f"無法解析緊前任務「{part}」（格式例：B、C,D、B SS+2、C FF-1）")
+            raise ScheduleError(f"無法解析緊前作業「{part}」（格式例：B、C,D、B SS+2、C FF-1）")
         links.append(
             Link(
                 pred=m.group("id"),
@@ -217,7 +219,7 @@ def load_tasks(path) -> list[Task]:
         if tid.endswith(".0"):
             tid = tid[:-2]
         if tid in seen:
-            raise ScheduleError(f"任務ID 重複：{tid}")
+            raise ScheduleError(f"作業ID 重複：{tid}")
         seen.add(tid)
         t = Task(
             id=tid,
@@ -245,7 +247,7 @@ def load_tasks(path) -> list[Task]:
         )
         cd = _num(_get(row, "crash_dur"))
         t.crash_dur = int(math.ceil(cd - 1e-9)) if cd is not None else None
-        t.interface = t.note.startswith("介面任務")
+        t.interface = t.note.startswith(("介面作業", "介面任務"))
         raw_dur = _get(row, "duration")
         t._dur_input = _num(raw_dur)  # type: ignore[attr-defined]
         t._dur_pending = _norm(raw_dur) == PENDING  # type: ignore[attr-defined]
@@ -255,7 +257,7 @@ def load_tasks(path) -> list[Task]:
                 t.pending.append({"qty": "工程量", "rate": "班組日產能", "crews": "班組數量"}[k])
         tasks.append(t)
     if not tasks:
-        raise ScheduleError("任務表沒有任何任務")
+        raise ScheduleError("作業表沒有任何作業")
     return tasks
 
 
@@ -319,7 +321,7 @@ def compute_durations(tasks: list[Task], method: str = "single") -> list[dict]:
     """工期 = 工程量 ÷（班組日產能 × 班組數量），無條件進位到整工作日。
 
     method：single 單時估計（預設）；pert／mc 三時估計：te = (a + 4m + b) ÷ 6，
-    有三時資料的任務改用 te（無條件進位排程），σ = (b − a) ÷ 6。
+    有三時資料的作業改用 te（無條件進位排程），σ = (b − a) ÷ 6。
     回傳待確認清單。直接填寫的「工期」優先，但若同時有工程量資料，
     會比對差異並提示。
     """
@@ -328,7 +330,7 @@ def compute_durations(tasks: list[Task], method: str = "single") -> list[dict]:
         three = None not in (t.opt, t.likely, t.pess)
         if three:
             if not (t.opt <= t.likely <= t.pess):
-                issues.append({"任務ID": t.id, "任務名稱": t.name, "欄位": "三時估計",
+                issues.append({"作業ID": t.id, "作業名稱": t.name, "欄位": "三時估計",
                                "問題": f"需符合 樂觀 ≤ 最可能 ≤ 悲觀（目前 {_fmt(t.opt)}／{_fmt(t.likely)}／{_fmt(t.pess)}）",
                                "等級": PENDING})
                 three = False
@@ -341,7 +343,7 @@ def compute_durations(tasks: list[Task], method: str = "single") -> list[dict]:
             t.duration_basis = (f"三時估計 ({_fmt(t.opt)}+4×{_fmt(t.likely)}+{_fmt(t.pess)})÷6"
                                 f" = {t.te:.2f} → {t.duration} 天，σ = {t.sigma:.2f}")
             if not t.source:
-                issues.append({"任務ID": t.id, "任務名稱": t.name, "欄位": "資料來源",
+                issues.append({"作業ID": t.id, "作業名稱": t.name, "欄位": "資料來源",
                                "問題": "未註明三時估計的依據，無法追溯", "等級": "複核"})
             continue
         given = getattr(t, "_dur_input", None)
@@ -354,7 +356,7 @@ def compute_durations(tasks: list[Task], method: str = "single") -> list[dict]:
             t.duration_basis = "直接填入工期"
             if calc is not None and math.ceil(calc - 1e-9) != t.duration:
                 issues.append(
-                    {"任務ID": t.id, "任務名稱": t.name, "欄位": "工期",
+                    {"作業ID": t.id, "作業名稱": t.name, "欄位": "工期",
                      "問題": f"填入工期 {t.duration} 天與計算值 {calc:.2f} 天不一致，請複核",
                      "等級": "複核"}
                 )
@@ -377,13 +379,13 @@ def compute_durations(tasks: list[Task], method: str = "single") -> list[dict]:
             t.duration = None
             t.duration_basis = PENDING
             issues.append(
-                {"任務ID": t.id, "任務名稱": t.name, "欄位": "、".join(missing + ["工期"]),
+                {"作業ID": t.id, "作業名稱": t.name, "欄位": "、".join(missing + ["工期"]),
                  "問題": "缺少計算依據，無法得出工期；請補工程量/產能/班組或直接提供工期",
                  "等級": PENDING}
             )
         if not t.source:
             issues.append(
-                {"任務ID": t.id, "任務名稱": t.name, "欄位": "資料來源",
+                {"作業ID": t.id, "作業名稱": t.name, "欄位": "資料來源",
                  "問題": "未註明資料來源（工程量清單/施工組織設計/班組統計…），無法追溯",
                  "等級": "複核"}
             )
@@ -403,9 +405,9 @@ def topo_order(tasks: list[Task]) -> list[Task]:
     for t in tasks:
         for l in t.preds:
             if l.pred not in by_id:
-                raise ScheduleError(f"任務 {t.id} 的緊前任務 {l.pred} 不存在")
+                raise ScheduleError(f"作業 {t.id} 的緊前作業 {l.pred} 不存在")
             if l.pred == t.id:
-                raise ScheduleError(f"任務 {t.id} 不能以自己為緊前任務")
+                raise ScheduleError(f"作業 {t.id} 不能以自己為緊前作業")
     indeg = {t.id: len({l.pred for l in t.preds}) for t in tasks}
     succ: dict[str, list[str]] = {t.id: [] for t in tasks}
     for t in tasks:
@@ -424,23 +426,23 @@ def topo_order(tasks: list[Task]) -> list[Task]:
                 ready.sort(key=order_index.get)
     if len(out) != len(tasks):
         loop = [k for k, v in indeg.items() if v > 0]
-        raise ScheduleError("邏輯關係形成循環（閉環錯誤），涉及任務：" + "、".join(loop))
+        raise ScheduleError("邏輯關係形成循環（閉環錯誤），涉及作業：" + "、".join(loop))
     return out
 
 
 def logic_checks(tasks: list[Task]) -> list[dict]:
-    """檢查邏輯閉環以外的常見問題：開放端、孤立任務。"""
+    """檢查邏輯閉環以外的常見問題：開放端、孤立作業。"""
     issues = []
     has_succ = {l.pred for t in tasks for l in t.preds}
     starts = [t for t in tasks if not t.preds]
     ends = [t for t in tasks if t.id not in has_succ]
     if len(starts) > 1:
-        issues.append({"任務ID": "、".join(t.id for t in starts), "任務名稱": "", "欄位": "緊前任務",
-                       "問題": f"有 {len(starts)} 個任務沒有緊前任務（多個起點），請確認是否遺漏邏輯",
+        issues.append({"作業ID": "、".join(t.id for t in starts), "作業名稱": "", "欄位": "緊前作業",
+                       "問題": f"有 {len(starts)} 個作業沒有緊前作業（多個起點），請確認是否遺漏邏輯",
                        "等級": "複核"})
     if len(ends) > 1:
-        issues.append({"任務ID": "、".join(t.id for t in ends), "任務名稱": "", "欄位": "緊後任務",
-                       "問題": f"有 {len(ends)} 個任務沒有緊後任務（多個終點），建議接到竣工/移交里程碑",
+        issues.append({"作業ID": "、".join(t.id for t in ends), "作業名稱": "", "欄位": "緊後作業",
+                       "問題": f"有 {len(ends)} 個作業沒有緊後作業（多個終點），建議接到竣工/移交里程碑",
                        "等級": "複核"})
     return issues
 
@@ -448,13 +450,13 @@ def logic_checks(tasks: list[Task]) -> list[dict]:
 # ---------------------------------------------------------------- CPM
 
 def cpm(tasks: list[Task], finish_override: int | None = None) -> int:
-    """關鍵線路法。支援 FS/SS/FF/SF 與正負搭接（lag）。
+    """要徑法。支援 FS/SS/FF/SF 與正負搭接（lag）。
 
-    時間軸以 0 起算：任務佔用工作日 es … ef-1。回傳總工期（工作日）。
+    時間軸以 0 起算：作業佔用工作日 es … ef-1。回傳總工期（工作日）。
     """
     for t in tasks:
         if t.duration is None:
-            raise ScheduleError(f"任務 {t.id} 工期為「待確認」，無法排程")
+            raise ScheduleError(f"作業 {t.id} 工期為「待確認」，無法排程")
     order = topo_order(tasks)
     by_id = {t.id: t for t in tasks}
 
@@ -519,7 +521,7 @@ def critical_path(tasks: list[Task]) -> list[Task]:
 
 
 def critical_chains(tasks: list[Task]) -> list[list[str]]:
-    """列出所有由起點到終點、全由關鍵任務與『緊』關係組成的路線。"""
+    """列出所有由起點到終點、全由要徑作業與『緊』關係組成的路線。"""
     by_id = {t.id: t for t in tasks}
     crit = {t.id for t in tasks if t.critical}
     succ: dict[str, list[str]] = {t.id: [] for t in tasks}

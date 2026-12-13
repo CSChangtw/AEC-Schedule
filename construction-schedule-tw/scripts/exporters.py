@@ -1,4 +1,4 @@
-"""輸出模組：Excel 進度計畫、Microsoft Project XML、HTML 報告（橫道圖＋網路圖）。"""
+"""輸出模組：Excel 進度計畫、Microsoft Project XML、HTML 報告（甘特圖＋網路圖）。"""
 from __future__ import annotations
 
 import datetime as dt
@@ -8,9 +8,9 @@ from xml.sax.saxutils import escape
 
 from core import PENDING, REL_ZH, Task, WorkCalendar, critical_chains
 
-ACCENT = "C8553D"      # 關鍵任務
+ACCENT = "C8553D"      # 要徑作業
 ACCENT_SOFT = "F6D5CB"
-NORMAL = "7B8FA6"      # 非關鍵任務
+NORMAL = "7B8FA6"      # 非要徑作業
 FLOAT = "E3E8EE"       # 時差
 HEAD = "FBEDE7"
 
@@ -52,7 +52,7 @@ def write_plan_xlsx(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
     ws["A1"] = meta.get("project", "施工進度計畫")
     ws["A1"].font = Font(bold=True, size=16)
     rows = [
-        ("任務數", len(tasks)),
+        ("作業數", len(tasks)),
         ("工作包數", len({t.package for t in tasks if t.package}) or "—"),
         ("開工日期", cal.start.isoformat()),
         ("工作日設定", meta.get("workdays_label", "")),
@@ -63,7 +63,7 @@ def write_plan_xlsx(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
         rows += [
             ("總工期（工作日）", total),
             ("預計完工日", cal.day(max(total - 1, 0)).isoformat()),
-            ("關鍵線路", "；".join("→".join(c) for c in chains)),
+            ("要徑", "；".join("→".join(c) for c in chains)),
         ]
     rows += [("待確認／複核事項", len(issues)), ("產出時間", dt.datetime.now().strftime("%Y-%m-%d %H:%M"))]
     for i, (k, v) in enumerate(rows, 3):
@@ -72,10 +72,10 @@ def write_plan_xlsx(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
     ws.column_dimensions["A"].width = 20
     ws.column_dimensions["B"].width = 60
 
-    # 2. WBS 任務清單
-    ws = wb.create_sheet("WBS任務清單")
-    table(ws, ["任務ID", "WBS編碼", "工作包", "任務名稱", "任務描述", "單位", "工程量",
-               "緊前任務", "任務要求", "資料來源"],
+    # 2. WBS 作業清單
+    ws = wb.create_sheet("WBS作業清單")
+    table(ws, ["作業ID", "WBS編碼", "工作包", "作業名稱", "作業描述", "單位", "工程量",
+               "緊前作業", "作業要求", "資料來源"],
           [[t.id, t.wbs, t.package, t.name, t.desc, t.unit,
             t.qty if t.qty is not None else ("—" if not t.unit else PENDING),
             ",".join(l.label() for l in t.preds) or "—", t.requirement, t.source or PENDING]
@@ -84,7 +84,7 @@ def write_plan_xlsx(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
 
     # 3. 工期計算表
     ws = wb.create_sheet("工期計算表")
-    hdr = ["任務ID", "任務名稱", "工程量", "單位", "班組日產能", "班組數量", "計算工期(未進位)",
+    hdr = ["作業ID", "作業名稱", "工程量", "單位", "班組日產能", "班組數量", "計算工期(未進位)",
            "採用工期(工作日)", "計算依據"]
     rows = []
     for t in tasks:
@@ -101,9 +101,9 @@ def write_plan_xlsx(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
 
     if sched:
         # 4. 進度計算表（CPM）
-        ws = wb.create_sheet("關鍵線路計算")
-        hdr = ["任務ID", "任務名稱", "工期", "緊前任務", "ES", "EF", "LS", "LF", "TF總時差",
-               "FF自由時差", "開始日期", "完成日期", "關鍵任務"]
+        ws = wb.create_sheet("要徑計算")
+        hdr = ["作業ID", "作業名稱", "工期", "緊前作業", "ES", "EF", "LS", "LF", "TF總時差",
+               "FF自由時差", "開始日期", "完成日期", "要徑作業"]
         rows = []
         for t in sorted(tasks, key=lambda x: (x.es, x.ef)):
             rows.append([t.id, t.name, t.duration, ",".join(l.label() for l in t.preds) or "—",
@@ -116,11 +116,11 @@ def write_plan_xlsx(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
                 for j in range(1, len(hdr) + 1):
                     ws.cell(i, j).fill = PatternFill("solid", fgColor="FCE9E3")
         n = len(rows) + 3
-        ws.cell(n, 1, "說明：ES/EF/LS/LF 為第幾個工作日（ES、LS 為開始當日，EF、LF 為完成當日）；TF=0 為關鍵任務。").font = Font(italic=True, color="888888")
+        ws.cell(n, 1, "說明：ES/EF/LS/LF 為第幾個工作日（ES、LS 為開始當日，EF、LF 為完成當日）；TF=0 為要徑作業。").font = Font(italic=True, color="888888")
 
-        # 5. 橫道圖
-        ws = wb.create_sheet("橫道圖")
-        fixed = ["任務ID", "任務名稱", "工期"]
+        # 5. 甘特圖
+        ws = wb.create_sheet("甘特圖")
+        fixed = ["作業ID", "作業名稱", "工期"]
         days = min(total, 400)
         for j, h in enumerate(fixed, 1):
             c = ws.cell(2, j, h)
@@ -160,7 +160,7 @@ def write_plan_xlsx(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
                     c.alignment = center
         ws.freeze_panes = "D3"
         r = len(ordered) + 4
-        ws.cell(r, 2, "圖例：紅色＝關鍵任務、灰藍＝非關鍵任務、淺灰＝總時差、◆＝里程碑").font = Font(italic=True, color="888888")
+        ws.cell(r, 2, "圖例：紅色＝要徑作業、灰藍＝非要徑作業、淺灰＝總時差、◆＝里程碑").font = Font(italic=True, color="888888")
 
         # 6. Project 匯入表
         ws = wb.create_sheet("Project匯入表")
@@ -178,7 +178,7 @@ def write_plan_xlsx(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
             rows.append([rowno[t.id], t.name, f"{t.duration}d" if t.duration else "0d",
                          cal.start_date(t).isoformat(), cal.finish_date(t).isoformat(),
                          ",".join(preds), t.wbs or t.id, t.id])
-        table(ws, ["識別碼", "名稱", "工期", "開始時間", "完成時間", "前置任務", "WBS", "文字1(原任務ID)"],
+        table(ws, ["識別碼", "名稱", "工期", "開始時間", "完成時間", "前置任務", "WBS", "文字1(原作業ID)"],
               rows, [8, 20, 8, 12, 12, 16, 10, 14])
         ws.cell(len(rows) + 3, 1, "前置任務欄採 Project 語法（列號＋關係＋搭接，如 3SS+2d）。中文版 Project 若無法辨識，請改用同資料夾的 .xml 檔直接開啟。").font = Font(italic=True, color="888888")
 
@@ -189,8 +189,8 @@ def write_plan_xlsx(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
 
     # 7. 待確認清單
     ws = wb.create_sheet("待確認與複核")
-    table(ws, ["任務ID", "任務名稱", "欄位", "問題", "等級"],
-          [[i["任務ID"], i["任務名稱"], i["欄位"], i["問題"], i["等級"]] for i in issues]
+    table(ws, ["作業ID", "作業名稱", "欄位", "問題", "等級"],
+          [[i["作業ID"], i["作業名稱"], i["欄位"], i["問題"], i["等級"]] for i in issues]
           or [["—", "—", "—", "沒有待確認事項", "—"]],
           [12, 18, 16, 60, 8])
 
@@ -205,7 +205,7 @@ def write_plan_xlsx(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
             rows.append([t.id, t.name, label, val if val is not None else PENDING,
                          t.source or PENDING,
                          "計算值" if label == "工期" and t.duration_basis not in ("直接填入工期", PENDING) else "引用值"])
-    table(ws, ["任務ID", "任務名稱", "數據項", "數值", "資料來源", "性質"], rows, [8, 18, 12, 10, 40, 10])
+    table(ws, ["作業ID", "作業名稱", "數據項", "數值", "資料來源", "性質"], rows, [8, 18, 12, 10, 40, 10])
 
     wb.save(path)
 
@@ -285,7 +285,7 @@ def write_msp_xml(path: Path, tasks: list[Task], cal: WorkCalendar, meta: dict) 
                  dtfmt(cal.start_date(t), end=not t.duration), dtfmt(cal.finish_date(t), end=True),
                  t.duration or 0, milestone=not t.duration,
                  links=[(uid[l.pred], l.type, l.lag) for l in t.preds],
-                 notes=f"任務ID：{t.id}；工期依據：{t.duration_basis}；資料來源：{t.source or PENDING}",
+                 notes=f"作業ID：{t.id}；工期依據：{t.duration_basis}；資料來源：{t.source or PENDING}",
                  wbs=t.wbs or t.id)
 
     def summary(name, members, level, outline):
@@ -329,7 +329,7 @@ def write_msp_xml(path: Path, tasks: list[Task], cal: WorkCalendar, meta: dict) 
 
 # ================================================================= SVG / HTML
 
-CRIT_TAG = "<span class='tag h'>關鍵</span>"
+CRIT_TAG = "<span class='tag h'>要徑</span>"
 
 CSS = """
 :root{--ink:#2b2522;--muted:#8a7f79;--line:#eadfd9;--accent:#c8553d;--soft:#fbede7;--norm:#7b8fa6;--bg:#fffaf7}
@@ -349,6 +349,15 @@ tr.crit td:first-child{color:var(--accent);font-weight:700}
 .tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px}
 .tag.h{background:#f9d6cf;color:#a3341f}.tag.m{background:#fbeec5;color:#8a6400}.tag.l{background:#dcefdc;color:#2e6b2e}.tag.p{background:#eee;color:#555}
 .note{color:var(--muted);font-size:12px;margin-top:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:0 0 10px;background:#fff}
+.seg button{font:inherit;font-size:14px;padding:9px 16px;border:0;background:none;color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-selected=true]{background:var(--accent);color:#fff;font-weight:700}
+.seg button:disabled{color:#bbb;cursor:not-allowed}
+.seg button:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+.net-t{margin:0 0 8px;font-weight:700}
+[hidden]{display:none!important}
+@media print{.seg{display:none}.net[hidden]{display:block!important}}
 details.panel summary{cursor:pointer;font-weight:600;margin-bottom:8px}
 code{background:#f4ece8;padding:0 4px;border-radius:4px}
 .legend{display:flex;gap:16px;font-size:12px;color:var(--muted);margin:6px 0 0}.legend i{display:inline-block;width:18px;height:8px;border-radius:2px;margin-right:4px;vertical-align:middle}
@@ -410,7 +419,7 @@ def gantt_svg(tasks: list[Task], cal: WorkCalendar, total: int, actual: dict | N
 
 
 def network_svg(tasks: list[Task]) -> str:
-    """節點式（AON）網路圖：依邏輯層級分欄，關鍵線路紅色粗線。"""
+    """節點式（AON）網路圖：依邏輯層級分欄，要徑紅色粗線。"""
     by_id = {t.id: t for t in tasks}
     level: dict[str, int] = {}
     from core import topo_order
@@ -486,7 +495,12 @@ def write_plan_html(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
                     meta: dict, adv: dict | None = None) -> None:
     from exporters_adv import html_sections
 
-    adv_cards, adv_html = html_sections(tasks, cal, total, meta, adv or {})
+    adv_cards, adv_html, aoa_html = html_sections(tasks, cal, total, meta, adv or {})
+    net0 = meta.get("network", "aon") if aoa_html else "aon"
+    sel = lambda k: 'aria-selected="true"' if k == net0 else 'aria-selected="false"'
+    hid = lambda k: "" if k == net0 else " hidden"
+    aoa_btn = (f'<button type="button" role="tab" data-net="aoa" {sel("aoa")}>雙代號 AOA／ADM（箭線式）</button>'
+               if aoa_html else '<button type="button" role="tab" disabled title="無法轉換雙代號網路圖">雙代號 AOA／ADM</button>')
     chains = critical_chains(tasks)
     pkgs = len({t.package for t in tasks if t.package})
     rows = []
@@ -503,7 +517,7 @@ def write_plan_html(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
         f"<tr><td>{html.escape(t.id)}</td><td>{html.escape(t.name)}</td><td>{html.escape(t.duration_basis)}</td>"
         f"<td>{html.escape(t.source or PENDING)}</td></tr>" for t in tasks)
     iss = "".join(
-        f"<tr><td>{html.escape(str(i['任務ID']))}</td><td>{html.escape(i['欄位'])}</td><td style='white-space:normal'>{html.escape(i['問題'])}</td>"
+        f"<tr><td>{html.escape(str(i['作業ID']))}</td><td>{html.escape(i['欄位'])}</td><td style='white-space:normal'>{html.escape(i['問題'])}</td>"
         f"<td><span class='tag {'p' if i['等級'] == PENDING else 'm'}'>{i['等級']}</span></td></tr>" for i in issues
     ) or "<tr><td colspan=4>沒有待確認事項</td></tr>"
     rel_note = "、".join(f"{k}＝{v}" for k, v in REL_ZH.items())
@@ -513,20 +527,28 @@ def write_plan_html(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
 <h1>{html.escape(meta.get('project', '施工進度計畫'))}<em>｜施工進度計畫</em></h1>
 <p class="sub">開工 {cal.start.isoformat()}・工期估計：{html.escape(meta.get("method_zh", "單時估計"))}・{html.escape(meta.get('workdays_label', ''))}・排除假日 {len(cal.holidays)} 天・產出 {dt.date.today().isoformat()}</p>
 <div class="cards">
-<div class="card"><b>{len(tasks)}</b><span>項施工任務</span></div>
+<div class="card"><b>{len(tasks)}</b><span>項施工作業</span></div>
 <div class="card"><b>{total}</b><span>個工作日（總工期）</span></div>
 <div class="card"><b>{pkgs or '—'}</b><span>個工作包</span></div>
 <div class="card"><b>{cal.day(max(total - 1, 0)).isoformat()}</b><span>預計完工日</span></div>
-<div class="card wide"><b>{html.escape('；'.join('-'.join(c) for c in chains))}</b><span>關鍵線路</span></div>
+<div class="card wide"><b>{html.escape('；'.join('-'.join(c) for c in chains))}</b><span>要徑</span></div>
 {adv_cards}</div>
-<h2>橫道圖（甘特圖）</h2><div class="panel">{gantt_svg(tasks, cal, total)}
-<div class="legend"><span><i style="background:#c8553d"></i>關鍵任務</span><span><i style="background:#7b8fa6"></i>非關鍵任務</span><span><i style="background:#d6dde5"></i>總時差</span><span>◆ 里程碑</span></div></div>
-<h2>施工網路圖（單代號 AON）</h2><div class="panel">{network_svg(tasks)}
-<p class="note">節點內：ES 最早開始、EF 最早完成、LS 最遲開始、LF 最遲完成、TF 總時差（工作日）。紅色粗線為關鍵線路；連線標註非 FS 關係與搭接天數（{rel_note}）。</p></div>
+<h2>甘特圖</h2><div class="panel">{gantt_svg(tasks, cal, total)}
+<div class="legend"><span><i style="background:#c8553d"></i>要徑作業</span><span><i style="background:#7b8fa6"></i>非要徑作業</span><span><i style="background:#d6dde5"></i>總時差</span><span>◆ 里程碑</span></div></div>
+<h2>施工網路圖</h2>
+<div class="seg" role="tablist" aria-label="網路圖表示法">
+<button type="button" role="tab" data-net="aon" {sel("aon")}>單代號 AON／PDM（節點式）</button>{aoa_btn}
+</div>
+<div class="panel net" id="net-aon"{hid("aon")}><p class="net-t">單代號網路圖（AON／PDM，節點式）</p>{network_svg(tasks)}
+<p class="note">節點內：ES 最早開始、EF 最早完成、LS 最遲開始、LF 最遲完成、TF 總時差（工作日）。紅色粗線為要徑；連線標註非 FS 關係與搭接天數（{rel_note}）。</p></div>
+<div class="panel net" id="net-aoa"{hid("aoa")}><p class="net-t">雙代號網路圖（AOA／ADM，箭線式，時標）</p>{aoa_html}</div>
+<script>document.querySelectorAll('[data-net]').forEach(b=>b.addEventListener('click',()=>{{
+document.querySelectorAll('[data-net]').forEach(x=>x.setAttribute('aria-selected',x===b));
+document.querySelectorAll('.net').forEach(p=>p.hidden=p.id!=='net-'+b.dataset.net)}}))</script>
 {adv_html}
-<h2>關鍵線路計算表</h2><div class="panel"><table><tr><th>ID</th><th>施工任務</th><th class="num">工期</th><th>緊前</th><th class="num">ES</th><th class="num">EF</th><th class="num">LS</th><th class="num">LF</th><th class="num">TF</th><th class="num">FF</th><th>開始</th><th>完成</th><th></th></tr>{''.join(rows)}</table></div>
-<h2>工期計算依據（{html.escape(meta.get('method_zh', '單時估計'))}）</h2><div class="panel"><table><tr><th>ID</th><th>任務</th><th>計算式</th><th>資料來源</th></tr>{dur_rows}</table></div>
-<h2>待確認與複核事項</h2><div class="panel"><table><tr><th>任務</th><th>欄位</th><th>問題</th><th>等級</th></tr>{iss}</table>
+<h2>要徑計算表</h2><div class="panel"><table><tr><th>ID</th><th>施工作業</th><th class="num">工期</th><th>緊前</th><th class="num">ES</th><th class="num">EF</th><th class="num">LS</th><th class="num">LF</th><th class="num">TF</th><th class="num">FF</th><th>開始</th><th>完成</th><th></th></tr>{''.join(rows)}</table></div>
+<h2>工期計算依據（{html.escape(meta.get('method_zh', '單時估計'))}）</h2><div class="panel"><table><tr><th>ID</th><th>作業</th><th>計算式</th><th>資料來源</th></tr>{dur_rows}</table></div>
+<h2>待確認與複核事項</h2><div class="panel"><table><tr><th>作業</th><th>欄位</th><th>問題</th><th>等級</th></tr>{iss}</table>
 <p class="note">沒有明確依據的資料一律標記「待確認」，不自行補造工程量、產能或開工日期。</p></div>
 </main></body></html>"""
     path.write_text(doc, encoding="utf-8")

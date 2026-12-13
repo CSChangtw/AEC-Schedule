@@ -49,7 +49,7 @@ def load_baseline(path: Path):
 # ---------------------------------------------------------------- 實際進度
 
 def load_progress(path, base: dict[str, Task], cal: WorkCalendar) -> dict[str, dict]:
-    """欄位：任務ID、實際完成量 或 完成百分比、實際開始日（選填）、實際完成日（選填）。"""
+    """欄位：作業ID、實際完成量 或 完成百分比、實際開始日（選填）、實際完成日（選填）。"""
     out = {}
     for row in read_rows(path, sheet="實際進度"):
         tid = _norm(_get(row, "id"))
@@ -58,7 +58,7 @@ def load_progress(path, base: dict[str, Task], cal: WorkCalendar) -> dict[str, d
         if not tid:
             continue
         if tid not in base:
-            raise ScheduleError(f"實際進度表中的任務 {tid} 不在基準計畫內")
+            raise ScheduleError(f"實際進度表中的作業 {tid} 不在基準計畫內")
         t = base[tid]
         done = _num(row.get("實際完成量"))
         pct = _num(row.get("完成百分比"))
@@ -67,7 +67,7 @@ def load_progress(path, base: dict[str, Task], cal: WorkCalendar) -> dict[str, d
         elif done is not None and t.qty:
             pct = done / t.qty
         elif done is not None:
-            raise ScheduleError(f"任務 {tid} 沒有工程量，請改填「完成百分比」")
+            raise ScheduleError(f"作業 {tid} 沒有工程量，請改填「完成百分比」")
         if pct is None:
             continue  # 未回報，不推估
         a_start = _norm(row.get("實際開始日"))
@@ -94,8 +94,8 @@ def forecast(base: list[Task], prog: dict, s: int, cal: WorkCalendar,
              overrides: dict[str, dict] | None = None):
     """以狀態日 s（已完成工作日數）重新排程剩餘工作。
 
-    overrides：{任務ID: {"remaining": 天數} 或 {"overlap": 比例}}，用於糾偏情境。
-    回傳 (tasks, total, 各任務剩餘工期)。
+    overrides：{作業ID: {"remaining": 天數} 或 {"overlap": 比例}}，用於糾偏情境。
+    回傳 (tasks, total, 各作業剩餘工期)。
     """
     overrides = overrides or {}
     tasks = copy.deepcopy(base)
@@ -118,7 +118,7 @@ def forecast(base: list[Task], prog: dict, s: int, cal: WorkCalendar,
             rem = math.ceil((1 - pct) / rate - 1e-9)
             rem = overrides.get(t.id, {}).get("remaining", rem)
             remaining[t.id] = rem
-            # 進行中任務：從狀態日接續剩餘工期；已開工故不再受 FS/SS 約束，
+            # 進行中作業：從狀態日接續剩餘工期；已開工故不再受 FS/SS 約束，
             # 但 FF/SF（完成約束）仍有效
             t.preds = [l for l in t.preds if l.type in ("FF", "SF")]
             t.min_es = s
@@ -127,8 +127,8 @@ def forecast(base: list[Task], prog: dict, s: int, cal: WorkCalendar,
             t.disp_es, t.label = a_start, f"剩{rem}天"
         else:
             remaining[t.id] = t.duration
-            t.min_es = s  # 未開工任務不能早於狀態日
-    # 以進行中任務的「實際開始」為基準的 SS/SF 關係，換算成緊後任務的最早時間
+            t.min_es = s  # 未開工作業不能早於狀態日
+    # 以進行中作業的「實際開始」為基準的 SS/SF 關係，換算成緊後作業的最早時間
     by_id = {t.id: t for t in tasks}
     for t in tasks:
         keep = []
@@ -140,7 +140,7 @@ def forecast(base: list[Task], prog: dict, s: int, cal: WorkCalendar,
             else:
                 keep.append(l)
         t.preds = keep
-    # 工序搭接情境：把指定任務的 FS 緊後改成 SS（剩餘工期 × 比例）＋ FF
+    # 工序搭接情境：把指定作業的 FS 緊後改成 SS（剩餘工期 × 比例）＋ FF
     for tid, ov in overrides.items():
         if "overlap" in ov:
             src = next(x for x in tasks if x.id == tid)
@@ -182,7 +182,7 @@ def analyze(base: list[Task], cal: WorkCalendar, total0: int, prog: dict, status
         elif dev is None:
             level, why = "—", "尚未到計畫開工時間"
         elif affects_total or (dev * 100 <= -alert and t.tf == 0):
-            level, why = "高", "關鍵線路任務延誤，影響總工期" if affects_total else f"關鍵任務偏差超過 {alert:g} 個百分點"
+            level, why = "高", "要徑作業延誤，影響總工期" if affects_total else f"要徑作業偏差超過 {alert:g} 個百分點"
         elif dev * 100 <= -warn or slip > 0:
             if slip > t.tf * 0.5 and t.tf > 0:
                 level, why = "中", f"預計延後 {slip} 天，已消耗超過一半總時差（TF={t.tf}）"
@@ -200,7 +200,7 @@ def analyze(base: list[Task], cal: WorkCalendar, total0: int, prog: dict, status
 
 
 def remedies(base, cal, prog, s, total0, total1, rows, max_crew_factor=2.0):
-    """針對影響最大的延誤任務，比較三種糾偏方案。"""
+    """針對影響最大的延誤作業，比較三種糾偏方案。"""
     cands = [r for r in rows if r["level"] == "高" and r["actual"] is not None and r["actual"] < 1]
     cands = cands or [r for r in rows if r["level"] == "中" and r["actual"] is not None and 0 < r["actual"] < 1]
     if not cands:
@@ -220,7 +220,7 @@ def remedies(base, cal, prog, s, total0, total1, rows, max_crew_factor=2.0):
     out["options"].append({
         "方案": "增加作業班組", "調整措施": f"班組 {crews:g} → {use} 組（剩餘 {rem}→{new_rem} 天）{extra}",
         "資源投入": "增加人力與機具", "預計總工期": tot,
-        "優缺點": "直接加快當前任務；增加成本，需確認作業面可容納" + ("" if t.crews else "（原班組數未提供，以 1 組估算，待確認）")})
+        "優缺點": "直接加快當前作業；增加成本，需確認作業面可容納" + ("" if t.crews else "（原班組數未提供，以 1 組估算，待確認）")})
 
     ot = math.ceil(rem / 1.25 - 1e-9)
     _, tot, _ = forecast(base, prog, s, cal, {t.id: {"remaining": ot}})
@@ -235,13 +235,13 @@ def remedies(base, cal, prog, s, total0, total1, rows, max_crew_factor=2.0):
         out["options"].append({
             "方案": "優化工序邏輯", "調整措施": "緊後工序已採搭接（SS/FF），無 FS 關係可再壓縮；可檢討分區流水作業或搭接天數",
             "資源投入": "不增加資源", "預計總工期": tot,
-            "優缺點": "需重新檢討作業分區與工藝間隔，由工程師評估後再修改任務表"})
+            "優缺點": "需重新檢討作業分區與工藝間隔，由工程師評估後再修改作業表"})
         out["base_total"], out["fc_total"] = total0, total1
         return out
     out["options"].append({
-        "方案": "優化工序邏輯", "調整措施": "緊後工序改為搭接：本任務剩餘量完成 50% 即可分段開始（SS＋FF）",
+        "方案": "優化工序邏輯", "調整措施": "緊後工序改為搭接：本作業剩餘量完成 50% 即可分段開始（SS＋FF）",
         "資源投入": "不增加資源", "預計總工期": tot,
-        "優缺點": "可壓縮關鍵線路；需技術複核作業面、品質檢驗點與交叉施工安全"})
+        "優缺點": "可壓縮要徑；需技術複核作業面、品質檢驗點與交叉施工安全"})
     out["base_total"], out["fc_total"] = total0, total1
     return out
 
@@ -285,7 +285,7 @@ def write_tracking(outdir: Path, base, cal, total0, meta, prog, status, s, fc_ta
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "偏差分析"
-    hdr = ["任務ID", "施工任務", "基準工期", "計畫完成%", "實際完成%", "偏差(百分點)", "剩餘工期預測",
+    hdr = ["作業ID", "施工作業", "基準工期", "計畫完成%", "實際完成%", "偏差(百分點)", "剩餘工期預測",
            "基準完成日", "預測完成日", "延後天數", "基準TF", "預警等級", "影響分析"]
     ws.append(hdr)
     for c in ws[1]:
@@ -304,14 +304,14 @@ def write_tracking(outdir: Path, base, cal, total0, meta, prog, status, s, fc_ta
         ws.column_dimensions[col].width = wdt
     ws2 = wb.create_sheet("糾偏方案")
     if rem:
-        ws2.append([f"針對任務 {rem['task'].id} {rem['task'].name}：剩餘預測 {rem['remaining']} 天，回到基準完成日需在 {rem['target']} 天內完成"])
+        ws2.append([f"針對作業 {rem['task'].id} {rem['task'].name}：剩餘預測 {rem['remaining']} 天，回到基準完成日需在 {rem['target']} 天內完成"])
         ws2.append(["方案", "調整措施", "資源投入", "預計總工期", "優缺點"])
         for o in rem["options"]:
             ws2.append([o["方案"], o["調整措施"], o["資源投入"], o["預計總工期"], o["優缺點"]])
         for col, wdt in zip("ABCDE", [14, 44, 22, 11, 56]):
             ws2.column_dimensions[col].width = wdt
     else:
-        ws2.append(["目前沒有需要糾偏的延誤任務"])
+        ws2.append(["目前沒有需要糾偏的延誤作業"])
     wb.save(outdir / "進度偏差分析.xlsx")
 
     curve, plan_now, act_now = s_curve_svg(base, prog, s, max(total0, total1))
@@ -334,7 +334,7 @@ def write_tracking(outdir: Path, base, cal, total0, meta, prog, status, s, fc_ta
                     f"<table><tr><th>方案</th><th>調整措施</th><th>資源投入</th><th class='num'>預計總工期</th><th>優缺點</th></tr>{opts}</table>"
                     "<p class='note'>糾偏方案為試算結果，須結合現場資源、邏輯關係與安全風險由工程師確認後才可更新計畫。</p>")
     else:
-        rem_html = "<p>目前沒有需要糾偏的延誤任務。</p>"
+        rem_html = "<p>目前沒有需要糾偏的延誤作業。</p>"
     hi = sum(r["level"] == "高" for r in rows)
     md = sum(r["level"] == "中" for r in rows)
     actual_map = {k: v["pct"] for k, v in prog.items()}
@@ -347,14 +347,14 @@ def write_tracking(outdir: Path, base, cal, total0, meta, prog, status, s, fc_ta
 <div class="card"><b>{(act_now - plan_now) * 100:+.0f}</b><span>進度偏差（百分點）</span></div>
 <div class="card"><b>{total0} → {total1}</b><span>總工期：基準 → 預測（工作日）</span></div>
 <div class="card"><b>{cal.day(total1 - 1).isoformat()}</b><span>預測完工日（基準 {cal.day(total0 - 1).isoformat()}）</span></div>
-<div class="card"><b>{hi} / {md}</b><span>高 / 中 預警任務數</span></div>
+<div class="card"><b>{hi} / {md}</b><span>高 / 中 預警作業數</span></div>
 </div>
-<h2>預警清單</h2><div class="panel"><table><tr><th>ID</th><th>任務</th><th class="num">計畫</th><th class="num">實際</th><th class="num">偏差</th><th class="num">完成日延後</th><th>等級</th><th>影響分析</th></tr>{trs}</table></div>
+<h2>預警清單</h2><div class="panel"><table><tr><th>ID</th><th>作業</th><th class="num">計畫</th><th class="num">實際</th><th class="num">偏差</th><th class="num">完成日延後</th><th>等級</th><th>影響分析</th></tr>{trs}</table></div>
 <h2>累計進度趨勢（依工期加權）</h2><div class="panel">{curve}
 <div class="legend"><span><i style="background:#7b8fa6"></i>計畫進度</span><span><i style="background:#c8553d"></i>實際進度</span></div></div>
 <h2>糾偏方案比較</h2><div class="panel">{rem_html}</div>
-<h2>預測橫道圖</h2><div class="panel">{gantt_svg(fc_tasks, cal, total1, actual_map, s)}
-<div class="legend"><span><i style="background:#c8553d"></i>預測關鍵任務</span><span><i style="background:#7b8fa6"></i>非關鍵</span><span><i style="background:#2e7d4f"></i>實際完成比例</span></div></div>
+<h2>預測甘特圖</h2><div class="panel">{gantt_svg(fc_tasks, cal, total1, actual_map, s)}
+<div class="legend"><span><i style="background:#c8553d"></i>預測要徑作業</span><span><i style="background:#7b8fa6"></i>非要徑作業</span><span><i style="background:#2e7d4f"></i>實際完成比例</span></div></div>
 </main></body></html>"""
     (outdir / "進度預警報告.html").write_text(doc, encoding="utf-8")
 
