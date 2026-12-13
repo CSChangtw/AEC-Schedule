@@ -11,6 +11,18 @@
 
 原則：沒有依據的資料一律標記「待確認」，不自行補造工程量、產能或開工日期。
 
+## 線上執行模擬
+
+在 Claude.ai 上開啟「跨河橋梁進度模擬」：https://claude.ai/artifact/3v4CaLXsW9EhU3R2W6QJbR
+（目前為擁有者私人頁面，可在頁面右上角的分享選單開放給他人）
+
+- 拖動模擬日或按「播放」，橋梁立面圖依進度逐步施工；可切換「基準計畫／實際＋預測」
+- 編輯任務、工程量、產能與緊前關係，工期與關鍵線路即時重算
+- 輸入實際進度，產生預警分級與三種糾偏方案比較
+- 複製 Microsoft Project XML 與 CSV
+
+同一頁面的原始檔在 `simulator/index.html`，可直接用瀏覽器開啟。
+
 ## 模擬畫面
 
 以下為「跨河橋梁 120 m」示範的操作畫面。畫面 1–4 是對話流程示意（技能裝進 Claude 後，實際介面為 Claude 對話視窗），數值與工具實際算出的結果一致；畫面 5–6 為工具實際產出的報告。
@@ -43,6 +55,7 @@ construction-schedule-tw/     技能本體
 └─ examples/                  跨河橋梁 120 m 示範成果
 dist/construction-schedule-tw.skill   打包好的技能檔
 docs/screenshots/                     模擬畫面
+simulator/index.html                  互動模擬器（單一網頁）
 ```
 
 ## 安裝
