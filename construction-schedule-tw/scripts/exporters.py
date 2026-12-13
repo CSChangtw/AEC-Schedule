@@ -18,7 +18,7 @@ HEAD = "FBEDE7"
 # ================================================================= Excel
 
 def write_plan_xlsx(path: Path, tasks: list[Task], cal: WorkCalendar, total: int,
-                    issues: list[dict], meta: dict) -> None:
+                    issues: list[dict], meta: dict, adv: dict | None = None) -> None:
     import openpyxl
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
     from openpyxl.utils import get_column_letter
@@ -182,6 +182,11 @@ def write_plan_xlsx(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
               rows, [8, 20, 8, 12, 12, 16, 10, 14])
         ws.cell(len(rows) + 3, 1, "前置任務欄採 Project 語法（列號＋關係＋搭接，如 3SS+2d）。中文版 Project 若無法辨識，請改用同資料夾的 .xml 檔直接開啟。").font = Font(italic=True, color="888888")
 
+    if sched and adv:
+        from exporters_adv import add_xlsx_sheets
+
+        add_xlsx_sheets(wb, table, tasks, cal, total, meta, adv)
+
     # 7. 待確認清單
     ws = wb.create_sheet("待確認與複核")
     table(ws, ["任務ID", "任務名稱", "欄位", "問題", "等級"],
@@ -283,29 +288,41 @@ def write_msp_xml(path: Path, tasks: list[Task], cal: WorkCalendar, meta: dict) 
                  notes=f"任務ID：{t.id}；工期依據：{t.duration_basis}；資料來源：{t.source or PENDING}",
                  wbs=t.wbs or t.id)
 
-    packages = []
-    for t in tasks:
-        if t.package and t.package not in packages:
-            packages.append(t.package)
-    if packages:
-        n = 0
-        for pkg in packages:
-            n += 1
-            members = [t for t in tasks if t.package == pkg]
-            s = min(cal.start_date(t) for t in members)
-            f = max(cal.finish_date(t) for t in members)
-            span = max(t.ef for t in members) - min(t.es for t in members)
-            task_xml(next_uid, pkg, 1, str(n), dtfmt(s), dtfmt(f, True), span, summary=True, wbs=str(n))
-            next_uid += 1
+    def summary(name, members, level, outline):
+        nonlocal next_uid
+        s_ = min(cal.start_date(t) for t in members)
+        f_ = max(cal.finish_date(t) for t in members)
+        span = max(t.ef for t in members) - min(t.es for t in members)
+        task_xml(next_uid, name, level, outline, dtfmt(s_), dtfmt(f_, True), span, summary=True, wbs=outline)
+        next_uid += 1
+
+    def group(members, keys, level, prefix):
+        """依 keys（子計畫 → 工作包）逐層產生摘要任務。"""
+        if not keys:
             for k, t in enumerate(members, 1):
-                leaf(t, 2, f"{n}.{k}")
-        for t in tasks:
-            if not t.package:
+                leaf(t, level, f"{prefix}{k}")
+            return
+        key, rest = keys[0], keys[1:]
+        names = []
+        for t in members:
+            v = getattr(t, key)
+            if v and v not in names:
+                names.append(v)
+        if not names:
+            group(members, rest, level, prefix)
+            return
+        n = 0
+        for nm in names:
+            n += 1
+            sub = [t for t in members if getattr(t, key) == nm]
+            summary(nm, sub, level, f"{prefix}{n}")
+            group(sub, rest, level + 1, f"{prefix}{n}.")
+        for t in members:
+            if not getattr(t, key):
                 n += 1
-                leaf(t, 1, str(n))
-    else:
-        for k, t in enumerate(tasks, 1):
-            leaf(t, 1, str(k))
+                leaf(t, level, f"{prefix}{n}")
+
+    group(tasks, ["sub", "package"], 1, "")
     a("</Tasks></Project>")
     path.write_text("\n".join(out), encoding="utf-8")
 
@@ -332,6 +349,8 @@ tr.crit td:first-child{color:var(--accent);font-weight:700}
 .tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px}
 .tag.h{background:#f9d6cf;color:#a3341f}.tag.m{background:#fbeec5;color:#8a6400}.tag.l{background:#dcefdc;color:#2e6b2e}.tag.p{background:#eee;color:#555}
 .note{color:var(--muted);font-size:12px;margin-top:8px}
+details.panel summary{cursor:pointer;font-weight:600;margin-bottom:8px}
+code{background:#f4ece8;padding:0 4px;border-radius:4px}
 .legend{display:flex;gap:16px;font-size:12px;color:var(--muted);margin:6px 0 0}.legend i{display:inline-block;width:18px;height:8px;border-radius:2px;margin-right:4px;vertical-align:middle}
 """
 
@@ -464,7 +483,10 @@ def network_svg(tasks: list[Task]) -> str:
 
 
 def write_plan_html(path: Path, tasks: list[Task], cal: WorkCalendar, total: int, issues: list[dict],
-                    meta: dict) -> None:
+                    meta: dict, adv: dict | None = None) -> None:
+    from exporters_adv import html_sections
+
+    adv_cards, adv_html = html_sections(tasks, cal, total, meta, adv or {})
     chains = critical_chains(tasks)
     pkgs = len({t.package for t in tasks if t.package})
     rows = []
@@ -489,20 +511,21 @@ def write_plan_html(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{html.escape(meta.get('project', '施工進度計畫'))}｜進度計畫</title>
 <style>{CSS}</style></head><body><main>
 <h1>{html.escape(meta.get('project', '施工進度計畫'))}<em>｜施工進度計畫</em></h1>
-<p class="sub">開工 {cal.start.isoformat()}・{html.escape(meta.get('workdays_label', ''))}・排除假日 {len(cal.holidays)} 天・產出 {dt.date.today().isoformat()}</p>
+<p class="sub">開工 {cal.start.isoformat()}・工期估計：{html.escape(meta.get("method_zh", "單時估計"))}・{html.escape(meta.get('workdays_label', ''))}・排除假日 {len(cal.holidays)} 天・產出 {dt.date.today().isoformat()}</p>
 <div class="cards">
 <div class="card"><b>{len(tasks)}</b><span>項施工任務</span></div>
 <div class="card"><b>{total}</b><span>個工作日（總工期）</span></div>
 <div class="card"><b>{pkgs or '—'}</b><span>個工作包</span></div>
 <div class="card"><b>{cal.day(max(total - 1, 0)).isoformat()}</b><span>預計完工日</span></div>
 <div class="card wide"><b>{html.escape('；'.join('-'.join(c) for c in chains))}</b><span>關鍵線路</span></div>
-</div>
+{adv_cards}</div>
 <h2>橫道圖（甘特圖）</h2><div class="panel">{gantt_svg(tasks, cal, total)}
 <div class="legend"><span><i style="background:#c8553d"></i>關鍵任務</span><span><i style="background:#7b8fa6"></i>非關鍵任務</span><span><i style="background:#d6dde5"></i>總時差</span><span>◆ 里程碑</span></div></div>
 <h2>施工網路圖（單代號 AON）</h2><div class="panel">{network_svg(tasks)}
 <p class="note">節點內：ES 最早開始、EF 最早完成、LS 最遲開始、LF 最遲完成、TF 總時差（工作日）。紅色粗線為關鍵線路；連線標註非 FS 關係與搭接天數（{rel_note}）。</p></div>
+{adv_html}
 <h2>關鍵線路計算表</h2><div class="panel"><table><tr><th>ID</th><th>施工任務</th><th class="num">工期</th><th>緊前</th><th class="num">ES</th><th class="num">EF</th><th class="num">LS</th><th class="num">LF</th><th class="num">TF</th><th class="num">FF</th><th>開始</th><th>完成</th><th></th></tr>{''.join(rows)}</table></div>
-<h2>工期計算依據</h2><div class="panel"><table><tr><th>ID</th><th>任務</th><th>計算式：工程量 ÷（班組日產能 × 班組數量）</th><th>資料來源</th></tr>{dur_rows}</table></div>
+<h2>工期計算依據（{html.escape(meta.get('method_zh', '單時估計'))}）</h2><div class="panel"><table><tr><th>ID</th><th>任務</th><th>計算式</th><th>資料來源</th></tr>{dur_rows}</table></div>
 <h2>待確認與複核事項</h2><div class="panel"><table><tr><th>任務</th><th>欄位</th><th>問題</th><th>等級</th></tr>{iss}</table>
 <p class="note">沒有明確依據的資料一律標記「待確認」，不自行補造工程量、產能或開工日期。</p></div>
 </main></body></html>"""

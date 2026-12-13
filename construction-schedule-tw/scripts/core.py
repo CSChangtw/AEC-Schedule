@@ -32,6 +32,17 @@ COLUMNS = {
     "requirement": ["任務要求", "品質要求", "驗收要求"],
     "source": ["資料來源", "來源", "依據"],
     "note": ["備註", "說明"],
+    # 進階欄位（皆為選填）
+    "sub": ["子計畫", "次計畫", "分計畫"],
+    "res": ["資源", "使用資源", "共用資源", "機具"],
+    "cost": ["直接成本", "正常成本", "成本"],
+    "crash_dur": ["趕工工期", "最短工期", "壓縮工期"],
+    "crash_cost": ["趕工成本", "趕工直接成本"],
+    "opt": ["樂觀工期", "樂觀時間", "a"],
+    "likely": ["最可能工期", "最可能時間", "m"],
+    "pess": ["悲觀工期", "悲觀時間", "b"],
+    "target": ["目標日期", "里程碑目標日", "契約節點日", "目標完成日"],
+    "snet": ["最早開始日", "限制開始日", "不早於"],
 }
 
 
@@ -83,10 +94,32 @@ class Task:
     # 追蹤用：強制時間
     min_es: int = 0
     fixed: tuple[int, int] | None = None
+    # 進階欄位
+    sub: str = ""
+    resources: dict = field(default_factory=dict)
+    cost: float | None = None
+    crash_dur: int | None = None
+    crash_cost: float | None = None
+    opt: float | None = None
+    likely: float | None = None
+    pess: float | None = None
+    te: float | None = None
+    sigma: float | None = None
+    target: object = None   # dt.date
+    snet: object = None     # dt.date
+    interface: bool = False
 
     @property
     def critical(self) -> bool:
-        return self.tf <= 0
+        return self.tf <= 1e-9
+
+    @property
+    def slope(self):
+        """趕工成本斜率（每縮短一天增加的直接成本）。"""
+        if (self.cost is None or self.crash_cost is None or self.crash_dur is None
+                or self.duration is None or self.duration <= self.crash_dur):
+            return None
+        return (self.crash_cost - self.cost) / (self.duration - self.crash_dur)
 
     @property
     def milestone(self) -> bool:
@@ -200,7 +233,19 @@ def load_tasks(path) -> list[Task]:
             requirement=_norm(_get(row, "requirement")),
             source=_norm(_get(row, "source")),
             note=_norm(_get(row, "note")),
+            sub=_norm(_get(row, "sub")),
+            resources=parse_resources(_get(row, "res")),
+            cost=_num(_get(row, "cost")),
+            crash_cost=_num(_get(row, "crash_cost")),
+            opt=_num(_get(row, "opt")),
+            likely=_num(_get(row, "likely")),
+            pess=_num(_get(row, "pess")),
+            target=_date_or_none(_get(row, "target")),
+            snet=_date_or_none(_get(row, "snet")),
         )
+        cd = _num(_get(row, "crash_dur"))
+        t.crash_dur = int(math.ceil(cd - 1e-9)) if cd is not None else None
+        t.interface = t.note.startswith("介面任務")
         raw_dur = _get(row, "duration")
         t._dur_input = _num(raw_dur)  # type: ignore[attr-defined]
         t._dur_pending = _norm(raw_dur) == PENDING  # type: ignore[attr-defined]
@@ -214,16 +259,91 @@ def load_tasks(path) -> list[Task]:
     return tasks
 
 
+_RES_RE = re.compile(r"^(?P<name>.+?)\s*(?:[×xX*＊:：]\s*(?P<n>\d+(?:\.\d+)?))?$")
+
+
+def parse_resources(text) -> dict:
+    """「履帶吊車×2, 全套管機×2」→ {"履帶吊車": 2, "全套管機": 2}；未寫數量視為 1。"""
+    out = {}
+    for part in re.split(r"[,，、;；]+", _norm(text)):
+        part = part.strip()
+        if not part or part in ("—", "-", "無"):
+            continue
+        m = _RES_RE.match(part)
+        out[m.group("name").strip()] = float(m.group("n")) if m.group("n") else 1.0
+    return out
+
+
+def _date_or_none(v):
+    if v is None or _norm(v) in ("", "—", "-", PENDING):
+        return None
+    if isinstance(v, dt.datetime):
+        return v.date()
+    if isinstance(v, dt.date):
+        return v
+    try:
+        return parse_date(_norm(v).split(" ")[0])
+    except Exception:
+        raise ScheduleError(f"日期格式錯誤：{v}（請用 YYYY-MM-DD）")
+
+
+def load_capacities(path) -> dict:
+    """讀取「資源」工作表：資源名稱、可用數量。數量空白者視為待確認（None）。"""
+    path = Path(path)
+    if path.suffix.lower() not in (".xlsx", ".xlsm"):
+        return {}
+    import openpyxl
+
+    wb = openpyxl.load_workbook(path, data_only=True)
+    if "資源" not in wb.sheetnames:
+        return {}
+    rows = list(wb["資源"].iter_rows(values_only=True))
+    if not rows:
+        return {}
+    hdr = [_norm(c) for c in rows[0]]
+    try:
+        ni, ci = hdr.index("資源名稱"), hdr.index("可用數量")
+    except ValueError:
+        raise ScheduleError("「資源」工作表需有「資源名稱」與「可用數量」欄")
+    return {_norm(r[ni]): _num(r[ci]) for r in rows[1:] if r and _norm(r[ni])}
+
+
+def snet_index(cal, d) -> int:
+    """日期 d 當日（含）以後的第一個工作日，換算成 0 起算的工作日序號。"""
+    return cal.index_of(d - dt.timedelta(days=1))
+
+
 # ---------------------------------------------------------------- 工期
 
-def compute_durations(tasks: list[Task]) -> list[dict]:
+def compute_durations(tasks: list[Task], method: str = "single") -> list[dict]:
     """工期 = 工程量 ÷（班組日產能 × 班組數量），無條件進位到整工作日。
 
+    method：single 單時估計（預設）；pert／mc 三時估計：te = (a + 4m + b) ÷ 6，
+    有三時資料的任務改用 te（無條件進位排程），σ = (b − a) ÷ 6。
     回傳待確認清單。直接填寫的「工期」優先，但若同時有工程量資料，
     會比對差異並提示。
     """
     issues = []
     for t in tasks:
+        three = None not in (t.opt, t.likely, t.pess)
+        if three:
+            if not (t.opt <= t.likely <= t.pess):
+                issues.append({"任務ID": t.id, "任務名稱": t.name, "欄位": "三時估計",
+                               "問題": f"需符合 樂觀 ≤ 最可能 ≤ 悲觀（目前 {_fmt(t.opt)}／{_fmt(t.likely)}／{_fmt(t.pess)}）",
+                               "等級": PENDING})
+                three = False
+            else:
+                t.te = (t.opt + 4 * t.likely + t.pess) / 6
+                t.sigma = (t.pess - t.opt) / 6
+        if method in ("pert", "mc") and three:
+            t.raw_duration = t.te
+            t.duration = int(math.ceil(t.te - 1e-9))
+            t.duration_basis = (f"三時估計 ({_fmt(t.opt)}+4×{_fmt(t.likely)}+{_fmt(t.pess)})÷6"
+                                f" = {t.te:.2f} → {t.duration} 天，σ = {t.sigma:.2f}")
+            if not t.source:
+                issues.append({"任務ID": t.id, "任務名稱": t.name, "欄位": "資料來源",
+                               "問題": "未註明三時估計的依據，無法追溯", "等級": "複核"})
+            continue
         given = getattr(t, "_dur_input", None)
         calc = None
         if t.qty is not None and t.rate and t.crews:

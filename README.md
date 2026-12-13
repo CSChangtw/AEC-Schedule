@@ -9,6 +9,17 @@
 5. **橫道圖與網路圖**：產出 Excel、Microsoft Project XML、HTML 報告
 6. **進度追蹤與糾偏**：偏差分析、高／中／低預警、三種糾偏方案比較
 
+進階分析（有資料才做）：
+
+| 功能 | 說明 |
+|---|---|
+| 雙代號 AOA／ADM 網路圖 | 由緊前關係自動轉換，時標繪製；虛作業自動合併；SS／FF／SF 以時距箭線表示；附事件表（ET／LT）與作業表 |
+| 里程碑工期與要徑 | 累計工期、預計日期、對目標日期的餘裕，以及控制里程碑日期的作業鏈 |
+| 主計畫／子計畫 | `split` 依「子計畫」欄拆成子計畫檔（含介面任務），`merge` 把多個子計畫合併回主計畫 |
+| 共用資源調度 | 機具每日負荷、超用期間、有時差可調度的工項與可移動範圍、資源平衡建議 |
+| 成本—工期 | 依成本斜率逐日趕工，分別列出最低總成本工期與最短工期，以及各自的要徑 |
+| 工期估計方法 | 單時、三時（PERT，含完工機率）、機率工時（蒙地卡羅 P50／P80／P90、關鍵性指標） |
+
 原則：沒有依據的資料一律標記「待確認」，不自行補造工程量、產能或開工日期。
 
 ## 線上執行模擬
@@ -69,9 +80,12 @@
 ```
 construction-schedule-tw/     技能本體
 ├─ SKILL.md                   Agent 工作流程與規則
-├─ scripts/schedule.py        命令列工具（template／inventory／plan／track）
+├─ scripts/schedule.py        命令列工具（template／inventory／plan／split／merge／track）
+├─ scripts/aoa.py             雙代號網路圖轉換與繪製
+├─ scripts/analysis.py        里程碑、資源、成本工期、PERT／蒙地卡羅
+├─ scripts/subplans.py        主計畫拆分與子計畫合併
 ├─ references/                各步驟作業指引
-└─ examples/                  跨河橋梁 120 m 示範成果
+└─ examples/                  跨河橋梁 120 m 示範成果（含 機率工時/、子計畫/）
 dist/construction-schedule-tw.skill   打包好的技能檔
 docs/screenshots/                     模擬畫面
 simulator/index.html                  互動模擬器（單一網頁）
@@ -90,7 +104,11 @@ simulator/index.html                  互動模擬器（單一網頁）
 cd construction-schedule-tw/scripts
 python3 schedule.py template 範本.xlsx
 python3 schedule.py plan 範本.xlsx --start 2027-01-04 --workdays 1-6 --contract-days 110 \
-        --project "跨河橋梁新建工程（120m）" --out 輸出
+        --indirect-cost 18 --project "跨河橋梁新建工程（120m）" --out 輸出
+python3 schedule.py plan 範本.xlsx --start 2027-01-04 --workdays 1-6 --contract-days 110 \
+        --indirect-cost 18 --method mc --out 輸出_機率        # single／pert／mc
+python3 schedule.py split 範本.xlsx --start 2027-01-04 --workdays 1-6 --out 輸出/子計畫
+python3 schedule.py merge 輸出/子計畫/*.xlsx --out 主計畫_合併.xlsx
 python3 schedule.py track 輸出/基準計畫.json 範本.xlsx --date 2027-02-18 --out 輸出
 ```
 
@@ -99,8 +117,13 @@ python3 schedule.py track 輸出/基準計畫.json 範本.xlsx --date 2027-02-18
 | 項目 | 內容 |
 |---|---|
 | 結構 | 3 跨 × 40 m 預力 I 型梁，2 座橋台、2 座河中橋墩，全套管基樁 36 支 |
-| 規模 | 13 項任務、5 個工作包 |
-| 排程 | 總工期 103 個工作日（合約 110 日）<br>關鍵線路：A→B→C→D→E→G→H→J→K→L→M |
+| 規模 | 14 項任務（含 2 個里程碑）、5 個工作包、3 個子計畫 |
+| 排程 | 總工期 103 個工作日（合約 110 日）<br>關鍵線路：A→B→C→D→E→N→G→H→J→K→L→M |
+| AOA | 16 個事件、12 條作業箭線、7 條虛作業／時距箭線 |
+| 里程碑 | 下部結構完成：第 59 工作日（2027-03-12），目標 03-15，餘裕 2 日<br>通車移交：第 103 工作日（2027-05-03），目標 05-11，餘裕 7 日 |
+| 資源 | 履帶吊車第 60–64 日需 3 台、可用 2 台：吊裝 G 在要徑上，引道 I 有 17 日時差，延後 5 日即可，不影響總工期 |
+| 成本 | 每日間接成本 18 萬元時，最低總成本工期 100 日（趕工 J 3 日）；最短工期 86 日 |
+| 機率 | PERT：TE 106.3 日、σ 3.43，110 日內完工機率 85.7%<br>蒙地卡羅 2000 次：P50 106.5、P80 109.6、P90 111.2 日，110 日內完工機率 82.8% |
 | 追蹤 | 第 40 個工作日時，基樁進度落後 33 個百分點，預測總工期延長為 108 日<br>增派班組可縮回 104 日 |
 
 示範數值僅供操作練習，實際專案請依契約與設計文件填寫。
