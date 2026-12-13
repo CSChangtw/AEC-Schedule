@@ -300,14 +300,15 @@ class AOA:
                 return (f"M{x1 + k} {y1 - k} Q{mx} {y1 - 2 * h} {x2 - k - 2} {y2 - k - 2}", mx, y1 - h - 4, x2 - x1)
             if abs(y1 - y2) < 1:
                 return f"M{x1 + R} {y1} L{x2 - R - 2} {y2}", (x1 + x2) / 2, y1 - 6, x2 - x1 - 2 * R
-            if x2 - x1 < 2 * R + 44:  # 時間幾乎相同：彎曲
+            if x2 - x1 < 2 * R + 14:  # 時間幾乎相同：彎曲
                 cx = max(x1, x2) + 40 + bend
                 return (f"M{x1 + k} {y1 + (k if y2 > y1 else -k)} C{cx} {y1} {cx} {y2} {x2 + R} {y2}",
                         cx - 10, (y1 + y2) / 2, 60)
             # 先轉到目標列再水平前進
             sy = 1 if y2 > y1 else -1
-            return (f"M{x1 + k} {y1 + sy * k} C{x1 + 26} {y1 + sy * 30} {x1 + 18} {y2} {x1 + 44} {y2} L{x2 - R - 2} {y2}",
-                    (x1 + 44 + x2 - R) / 2, y2 - 6, x2 - x1 - 44 - R)
+            tw = min(44, max(18, (x2 - x1 - R) / 2))
+            return (f"M{x1 + k} {y1 + sy * k} C{x1 + tw * .6} {y1 + sy * 30} {x1 + tw * .4} {y2} {x1 + tw} {y2} L{x2 - R - 2} {y2}",
+                    (x1 + tw + x2 - R) / 2, y2 - 6, x2 - x1 - tw - R)
 
         def fit(txt, room, px=11.5):
             n = max(1, int(room / px))

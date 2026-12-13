@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>跨河橋梁進度模擬</title>
-<meta name="claude:search" content="施工進度計畫的互動模擬器：編輯任務、工程量與班組產能，自動計算工期與關鍵線路（CPM），橋梁立面圖隨模擬日逐步施工。可輸入實際進度做偏差分析、預警分級與糾偏方案比較，並匯出 Microsoft Project XML。類似甘特圖、要徑法排程與進度追蹤工具。">
+<meta name="claude:search" content="施工進度計畫的互動模擬器：編輯任務、工程量與班組產能，自動計算工期與關鍵線路（CPM），橋梁立面圖隨模擬日逐步施工。可輸入實際進度做偏差分析、預警分級與糾偏方案比較，並匯出 Microsoft Project XML。另有雙代號 AOA 網路圖、里程碑要徑、子計畫、共用機具衝突與資源平衡、成本—工期趕工分析（最低成本與最短工期）、PERT 三時估計與蒙地卡羅完工機率。類似甘特圖、要徑法排程與進度追蹤工具。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -99,6 +99,7 @@ textarea{width:100%;min-height:90px}
 <a href="#tasks" data-t="tasks">任務與工期</a>
 <a href="#schedule" data-t="schedule">關鍵線路與橫道圖</a>
 <a href="#tracking" data-t="tracking">進度追蹤與糾偏</a>
+<a href="#adv" data-t="adv">進階分析</a>
 <a href="#export" data-t="export">匯出</a>
 </div></nav>
 
@@ -143,6 +144,20 @@ textarea{width:100%;min-height:90px}
 <div id="trk"></div>
 </section>
 
+<section id="s-adv" hidden>
+<div class="card"><h2>進階資料與設定</h2>
+<div class="row">
+<label class="f">工期估計方法<select id="method"><option value="single">單時估計</option><option value="pert">三時估計（PERT）</option><option value="mc">機率工時（蒙地卡羅）</option></select></label>
+<label class="f">模擬次數<input id="runs" type="number" min="100" max="20000" step="100" style="width:120px"></label>
+<label class="f">每日間接成本（萬元）<input id="indirect" type="number" min="0" style="width:150px"></label>
+</div>
+<label class="f">共用資源可用數量（每行一筆「資源=數量」，例：履帶吊車=2）<textarea id="caps" style="min-height:70px"></textarea></label>
+<div class="scroll" style="margin-top:12px"><table id="at"></table></div>
+<p class="note">成本單位為萬元。斜率＝（趕工成本 − 直接成本）÷（正常工期 − 趕工工期）。三時估計的樂觀、最可能、悲觀工期須有依據（歷史紀錄或專家判斷），沒有就留空。</p>
+</div>
+<div id="adv"></div>
+</section>
+
 <section id="s-export" hidden>
 <div class="card"><h2>Microsoft Project XML</h2>
 <p class="note">複製後存成 .xml 檔，在 Project 選「開啟」→ 檔案類型「XML 格式」即可匯入（含工作包摘要任務、FS/SS/FF/SF 關係與搭接、工程日曆）。</p>
@@ -156,24 +171,25 @@ textarea{width:100%;min-height:90px}
 
 <script>
 {
-const PRESET={proj:'跨河橋梁新建工程（120m）',start:'2027-01-04',wd:6,contract:110,hol:'',sdate:'2027-02-18',
+const PRESET={proj:'跨河橋梁新建工程（120m）',start:'2027-01-04',wd:6,contract:110,hol:'',sdate:'2027-02-18',method:'single',runs:2000,indirect:'18',caps:'履帶吊車=2\n全套管機=2\n混凝土泵送車=2\n預鑄門型吊車=1',subView:'',
 tasks:[
-{id:'A',pkg:'施工準備',name:'施工準備及測量放樣',unit:'',qty:'',rate:'',crews:'',dur:'10',preds:'',src:'施工計畫書 §2.1'},
-{id:'B',pkg:'施工準備',name:'施工便道及河中圍堰',unit:'',qty:'',rate:'',crews:'',dur:'15',preds:'A',src:'施工計畫書 §2.3'},
-{id:'C',pkg:'下部結構',name:'基樁施工 Φ1.5m',unit:'支',qty:'36',rate:'1',crews:'2',dur:'',preds:'B',src:'工程數量表 第3項'},
-{id:'D',pkg:'下部結構',name:'樁帽施工',unit:'座',qty:'4',rate:'0.25',crews:'1',dur:'',preds:'C SS+6, C FF+4',src:'工程數量表 第5項'},
-{id:'E',pkg:'下部結構',name:'橋墩及橋台身施工',unit:'座',qty:'4',rate:'0.2',crews:'1',dur:'',preds:'D SS+8, D FF+5',src:'工程數量表 第6項'},
-{id:'F',pkg:'上部結構',name:'預力I型梁預鑄',unit:'支',qty:'15',rate:'0.5',crews:'1',dur:'',preds:'A',src:'工程數量表 第8項'},
-{id:'G',pkg:'上部結構',name:'預力梁吊裝',unit:'支',qty:'15',rate:'3',crews:'1',dur:'',preds:'E, F FS+7',src:'吊裝計畫書'},
-{id:'H',pkg:'上部結構',name:'橋面板及橫隔梁',unit:'m²',qty:'1560',rate:'60',crews:'2',dur:'',preds:'G',src:'工程數量表 第10項'},
-{id:'I',pkg:'附屬工程',name:'引道填築及擋土牆',unit:'',qty:'',rate:'',crews:'',dur:'20',preds:'E',src:'施工計畫書 §5.1'},
-{id:'J',pkg:'附屬工程',name:'伸縮縫、護欄及排水',unit:'m',qty:'240',rate:'20',crews:'1',dur:'',preds:'H FS+7',src:'工程數量表 第12項'},
-{id:'K',pkg:'附屬工程',name:'橋面瀝青鋪裝',unit:'m²',qty:'1560',rate:'800',crews:'1',dur:'',preds:'J, I',src:'工程數量表 第14項'},
-{id:'L',pkg:'驗收移交',name:'載重試驗及竣工驗收',unit:'',qty:'',rate:'',crews:'',dur:'5',preds:'K',src:'契約 第18條'},
-{id:'M',pkg:'驗收移交',name:'通車移交里程碑',unit:'',qty:'',rate:'',crews:'',dur:'0',preds:'L',src:'契約 第7條'}],
+{id:'A',pkg:'施工準備',name:'施工準備及測量放樣',unit:'',qty:'',rate:'',crews:'',dur:'10',preds:'',src:'施工計畫書 §2.1',sub:'下部工程',res:'',cost:'120',cdur:'8',ccost:'160'},
+{id:'B',pkg:'施工準備',name:'施工便道及河中圍堰',unit:'',qty:'',rate:'',crews:'',dur:'15',preds:'A',src:'施工計畫書 §2.3',sub:'下部工程',res:'履帶吊車×1',cost:'900',cdur:'12',ccost:'990',a:'12',m:'15',b:'22'},
+{id:'C',pkg:'下部結構',name:'基樁施工 Φ1.5m',unit:'支',qty:'36',rate:'1',crews:'2',dur:'',preds:'B',src:'工程數量表 第3項',sub:'下部工程',res:'全套管機×2, 履帶吊車×1',cost:'2600',cdur:'14',ccost:'2780',a:'15',m:'18',b:'27'},
+{id:'D',pkg:'下部結構',name:'樁帽施工',unit:'座',qty:'4',rate:'0.25',crews:'1',dur:'',preds:'C SS+6, C FF+4',src:'工程數量表 第5項',sub:'下部工程',res:'混凝土泵送車×1',cost:'600',cdur:'13',ccost:'645'},
+{id:'E',pkg:'下部結構',name:'橋墩及橋台身施工',unit:'座',qty:'4',rate:'0.2',crews:'1',dur:'',preds:'D SS+8, D FF+5',src:'工程數量表 第6項',sub:'下部工程',res:'混凝土泵送車×1, 履帶吊車×1',cost:'1500',cdur:'16',ccost:'1640',a:'17',m:'20',b:'26'},
+{id:'N',pkg:'下部結構',name:'下部結構完成里程碑',unit:'',qty:'',rate:'',crews:'',dur:'0',preds:'E',src:'施工計畫書 §1.4',sub:'下部工程',target:'2027-03-15'},
+{id:'F',pkg:'上部結構',name:'預力I型梁預鑄',unit:'支',qty:'15',rate:'0.5',crews:'1',dur:'',preds:'A',src:'工程數量表 第8項',sub:'上部工程',res:'預鑄門型吊車×1',cost:'2400',cdur:'26',ccost:'2448'},
+{id:'G',pkg:'上部結構',name:'預力梁吊裝',unit:'支',qty:'15',rate:'3',crews:'1',dur:'',preds:'N, F FS+7',src:'吊裝計畫書',sub:'上部工程',res:'履帶吊車×2',cost:'450',cdur:'4',ccost:'510',a:'4',m:'5',b:'9'},
+{id:'H',pkg:'上部結構',name:'橋面板及橫隔梁',unit:'m²',qty:'1560',rate:'60',crews:'2',dur:'',preds:'G',src:'工程數量表 第10項',sub:'上部工程',res:'混凝土泵送車×1',cost:'1800',cdur:'10',ccost:'1875',a:'11',m:'13',b:'18'},
+{id:'I',pkg:'附屬工程',name:'引道填築及擋土牆',unit:'',qty:'',rate:'',crews:'',dur:'20',preds:'E',src:'施工計畫書 §5.1',sub:'附屬及驗收',res:'履帶吊車×1',cost:'1200',cdur:'16',ccost:'1240',a:'17',m:'20',b:'26'},
+{id:'J',pkg:'附屬工程',name:'伸縮縫、護欄及排水',unit:'m',qty:'240',rate:'20',crews:'1',dur:'',preds:'H FS+7',src:'工程數量表 第12項',sub:'附屬及驗收',res:'',cost:'600',cdur:'9',ccost:'624',a:'10',m:'12',b:'15'},
+{id:'K',pkg:'附屬工程',name:'橋面瀝青鋪裝',unit:'m²',qty:'1560',rate:'800',crews:'1',dur:'',preds:'J, I',src:'工程數量表 第14項',sub:'附屬及驗收',res:'',cost:'300'},
+{id:'L',pkg:'驗收移交',name:'載重試驗及竣工驗收',unit:'',qty:'',rate:'',crews:'',dur:'5',preds:'K',src:'契約 第18條',sub:'附屬及驗收',res:'',cost:'150',cdur:'4',ccost:'170'},
+{id:'M',pkg:'驗收移交',name:'通車移交里程碑',unit:'',qty:'',rate:'',crews:'',dur:'0',preds:'L',src:'契約 第7條',sub:'附屬及驗收',target:'2027-05-11'}],
 prog:{A:{v:'100',start:'2027-01-04',fin:'2027-01-14'},B:{v:'100',start:'2027-01-15',fin:'2027-02-01'},C:{v:'18',start:'2027-02-02',fin:''},D:{v:'2',start:'2027-02-09',fin:''},F:{v:'13',start:'2027-01-15',fin:''}}};
 
-const KEY='aec-schedule-sim-v1';
+const KEY='aec-schedule-sim-v2';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -218,6 +234,13 @@ function build(){
     else{t.dur=null;t.basis='待確認';const miss=[t.qty==null&&'工程量',!t.rate&&'班組日產能',!t.crews&&'班組數量'].filter(Boolean);
       issues.push({id,lv:'待確認',m:`缺少 ${miss.join('、')}，無法計算工期（不自行假設）`})}
     if(!t.src)issues.push({id,lv:'複核',m:'未註明資料來源'});
+    t.sub=String(r.sub||'').trim();t.res=parseRes(r.res);t.cost=num(r.cost);t.ccost=num(r.ccost);const cd=num(r.cdur);t.cdur=cd==null?null:Math.ceil(cd-1e-9);
+    t.target=pd(r.target||'');t.dur1=t.dur;
+    const a3=num(r.a),m3=num(r.m),b3=num(r.b);
+    if(a3!=null&&m3!=null&&b3!=null){if(a3<=m3&&m3<=b3){t.a=a3;t.m=m3;t.b=b3;t.te=(a3+4*m3+b3)/6;t.sig=(b3-a3)/6;
+        if(S.method!=='single'){t.dur=Math.ceil(t.te-1e-9);t.basis=`三時 (${fmt(a3)}+4×${fmt(m3)}+${fmt(b3)})/6=${t.te.toFixed(2)}，σ=${t.sig.toFixed(2)}`}}
+      else issues.push({id,lv:'待確認',m:'三時估計須符合 樂觀 ≤ 最可能 ≤ 悲觀'})}
+    if(t.cost!=null&&t.cdur!=null&&t.ccost!=null&&t.dur1!=null&&t.cdur<t.dur1)t.slope=(t.ccost-t.cost)/(t.dur1-t.cdur);
     tasks.push(t);
   }
   for(const t of tasks)for(const l of t.preds){if(!ids.has(l.p))throw new Error(`任務 ${t.id} 的緊前任務 ${l.p} 不存在`);if(l.p===t.id)throw new Error(`任務 ${t.id} 不能以自己為緊前任務`)}
@@ -367,11 +390,283 @@ function compute(){
     M.blocked=false;
     const hol=String(S.hol||'').split(/[\s,，]+/).map(pd).filter(Boolean).map(fd);
     M.cal=Cal(st,+S.wd,hol);M.total=cpm(tasks);M.chain=chain(tasks);
+    try{M.adv=advanced()}catch(e){M.adv=null;M.issues.push({id:'—',lv:'複核',m:'進階分析失敗：'+e.message})}
     if(S.contract&&M.total>+S.contract)M.issues.unshift({id:'—',lv:'複核',m:`總工期 ${M.total} 日超過合約 ${S.contract} 日`});
     const sd=pd(S.sdate);
     if(sd){M.s=M.cal.idx(sd);M.prog=progress(tasks,M.cal);
       const a=analyze(tasks,M.total,M.cal,M.prog,M.s,+$('warn').value||5,+$('alert').value||15);M.fc=a.ts;M.ftotal=a.total;M.rows=a.rows;M.rem=remedies(tasks,M.cal,M.prog,M.s,a.rows)}
   }catch(e){M.err=e.message}
+}
+
+/* ---------- 進階分析 ---------- */
+const EPS=1e-9;
+const parseRes=s=>{const o={};String(s||'').split(/[,，、;；]+/).map(x=>x.trim()).filter(Boolean).forEach(x=>{const m=/^(.+?)\s*(?:[×xX*＊:：]\s*(\d+(?:\.\d+)?))?$/.exec(x);if(m){const k=m[1].trim();o[k]=(o[k]||0)+(m[2]?+m[2]:1)}});return o};
+const parseCaps=s=>{const o={};String(s||'').split(/\n+/).forEach(l=>{const m=/^\s*(.+?)\s*[=:：×xX]\s*(\d+(?:\.\d+)?)\s*$/.exec(l);if(m)o[m[1].trim()]=+m[2]});return o};
+const tight=(t,p,l)=>Math.abs(l.t==='FS'?t.es-(p.ef+l.l):l.t==='SS'?t.es-(p.es+l.l):l.t==='FF'?t.ef-(p.ef+l.l):t.ef-(p.es+l.l))<1e-6;
+const g=v=>Number.isInteger(v)?String(v):(+v.toFixed(2)).toString();
+const money=v=>v==null?'—':Math.round(v).toLocaleString('zh-TW');
+function drive(tasks,id){const by=Object.fromEntries(tasks.map(t=>[t.id,t]));const path=[id];let cur=by[id];
+  for(let i=0;i<500;i++){const c=cur.preds.map(l=>[by[l.p],l]).filter(([p,l])=>tight(cur,p,l));if(!c.length)break;
+    c.sort((a,b)=>b[0].ef-a[0].ef||(b[0].dur||0)-(a[0].dur||0));cur=c[0][0];path.push(cur.id)}
+  return path.reverse()}
+function cpaths(tasks,lim=300){
+  const by=Object.fromEntries(tasks.map(t=>[t.id,t])),nx={};tasks.forEach(t=>nx[t.id]=[]);
+  for(const t of tasks){if(t.tf>EPS)continue;for(const l of t.preds){const p=by[l.p];if(p.tf<=EPS&&tight(t,p,l)&&!nx[p.id].includes(t.id))nx[p.id].push(t.id)}}
+  const has=new Set(Object.values(nx).flat()),total=Math.max(...tasks.map(t=>t.ef)),out=[];
+  const walk=(n,path)=>{if(out.length>=lim)return;if(!nx[n].length){if(Math.abs(by[n].ef-total)<1e-6)out.push(path);return}for(const m of nx[n])walk(m,[...path,m])};
+  tasks.filter(t=>t.tf<=EPS&&!has.has(t.id)).sort((a,b)=>a.es-b.es).forEach(t=>walk(t.id,[t.id]));return out}
+
+/* 資源 */
+function profile(ts,len){const P={};for(const t of ts){if(!t.dur)continue;for(const[r,q]of Object.entries(t.res||{})){const a=P[r]??=Array(len).fill(0);for(let d=Math.floor(t.es);d<t.es+t.dur&&d<len;d++)if(d>=0)a[d]+=q}}return P}
+function level(tasks,caps){
+  const ts=tasks.map(t=>({...t})),by=Object.fromEntries(ts.map(t=>[t.id,t])),ord=topo(ts),pos=Object.fromEntries(ord.map((t,i)=>[t.id,i]));
+  const done=new Set(),use={};let rem=[...ord];
+  while(rem.length){
+    const t=rem.filter(x=>x.preds.every(l=>done.has(l.p))).sort((a,b)=>a.ls-b.ls||a.es-b.es||pos[a.id]-pos[b.id])[0];
+    const d=t.dur||0;let es=t.minEs||0;
+    for(const l of t.preds){const p=by[l.p];es=Math.max(es,l.t==='FS'?p.ef+l.l:l.t==='SS'?p.es+l.l:l.t==='FF'?p.ef+l.l-d:p.es+l.l-d)}
+    es=Math.max(0,es);const need=Object.entries(t.res||{}).filter(([r])=>caps[r]);let s=es;
+    const clash=s=>need.some(([r,q])=>{for(let k=s;k<s+d;k++)if(((use[r]||{})[k]||0)+q>caps[r]+EPS)return true;return false});
+    while(d&&need.length&&clash(s)&&s<es+2000)s++;
+    t.es=s;t.ef=s+d;for(const[r,q]of need){use[r]??={};for(let k=s;k<s+d;k++)use[r][k]=(use[r][k]||0)+q}
+    done.add(t.id);rem=rem.filter(x=>x!==t)}
+  return{ts,total:Math.max(...ts.map(t=>t.ef))}}
+function resources(ts,total,caps){
+  const names=[...new Set(ts.flatMap(t=>Object.keys(t.res||{})))].sort();if(!names.length)return null;
+  const P=profile(ts,total),R={names,caps,P,conf:[],issues:[]};
+  for(const r of names){const cap=caps[r];if(cap==null){R.issues.push({id:'—',lv:'待確認',m:`資源「${r}」未提供可用數量，無法檢查衝突`});continue}
+    const days=P[r].map((v,i)=>v>cap+EPS?i:-1).filter(i=>i>=0);const seg=[];
+    for(const d of days){if(seg.length&&d===seg.at(-1)[1]+1)seg.at(-1)[1]=d;else seg.push([d,d])}
+    for(const[a,b]of seg)R.conf.push({r,a:a+1,b:b+1,peak:Math.max(...P[r].slice(a,b+1)),cap,users:ts.filter(t=>t.res&&t.res[r]&&t.dur&&t.es<=b&&t.ef>a)})}
+  if(R.conf.length&&names.every(r=>caps[r]!=null)){const L=level(ts,caps),by=Object.fromEntries(ts.map(t=>[t.id,t]));
+    R.lv={total:L.total,P:profile(L.ts,Math.max(L.total,total)),moved:L.ts.filter(t=>t.es!==by[t.id].es).map(t=>({t:by[t.id],sh:t.es-by[t.id].es}))}}
+  return R}
+
+/* 成本工期 */
+function crash(tasks,ind){
+  const w=tasks.map(t=>({...t,dur:t.dur1??t.dur}));w.forEach(t=>t.minD=t.slope!=null?t.cdur:t.dur);
+  let total=cpm(w),direct=w.reduce((a,t)=>a+(t.cost||0),0);const cr={};
+  const steps=[{T:total,dc:direct,act:'—',paths:cpaths(w),cr:{}}];
+  for(let it=0;it<500;it++){
+    const paths=cpaths(w);
+    const cand=w.filter(t=>t.tf<=EPS&&t.slope!=null&&t.dur>t.minD).sort((a,b)=>a.slope-b.slope).slice(0,14);
+    const sets=[];const n=cand.length;
+    const hit=ids=>paths.every(p=>p.some(x=>ids.has(x)));
+    for(let i=0;i<n;i++){const s1=new Set([cand[i].id]);if(hit(s1))sets.push([cand[i].slope,[cand[i]]]);
+      for(let j=i+1;j<n;j++){const s2=new Set([cand[i].id,cand[j].id]);if(hit(s2))sets.push([cand[i].slope+cand[j].slope,[cand[i],cand[j]]]);
+        for(let k=j+1;k<n;k++){const s3=new Set([cand[i].id,cand[j].id,cand[k].id]);if(hit(s3))sets.push([cand[i].slope+cand[j].slope+cand[k].slope,[cand[i],cand[j],cand[k]]])}}}
+    sets.sort((a,b)=>a[0]-b[0]);let ok=false;
+    for(const[c,combo]of sets.slice(0,40)){combo.forEach(x=>x.dur--);const nt=cpm(w);
+      if(nt<total-EPS){total=nt;direct+=c;combo.forEach(x=>cr[x.id]=(cr[x.id]||0)+1);
+        steps.push({T:total,dc:direct,act:combo.map(x=>`${x.id}(−1天, ${g(x.slope)}/天)`).join('、'),paths:cpaths(w),cr:{...cr}});ok=true;break}
+      combo.forEach(x=>x.dur++);cpm(w)}
+    if(!ok)break}
+  steps.forEach(s=>{s.ic=ind==null?null:ind*s.T;s.tc=ind==null?null:s.dc+s.ic});
+  const all=tasks.map(t=>({...t,dur:t.slope!=null?t.cdur:(t.dur1??t.dur)}));const allT=cpm(all);
+  const best=ind==null?null:steps.reduce((a,b)=>b.tc<a.tc-EPS||(Math.abs(b.tc-a.tc)<EPS&&b.T<a.T)?b:a);
+  return{steps,normal:steps[0],short:steps.at(-1),best,ind,allT,allDirect:tasks.reduce((a,t)=>a+(t.slope!=null?t.ccost:(t.cost||0)),0)}}
+
+/* 工期估計 */
+const phi=z=>{const t=1/(1+0.3275911*Math.abs(z)/Math.SQRT2),y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-z*z/2);return .5*(1+(z<0?-y:y))};
+const zinv=p=>{let lo=-6,hi=6;for(let i=0;i<80;i++){const m=(lo+hi)/2;phi(m)<p?lo=m:hi=m}return(lo+hi)/2};
+function pert(tasks,target){
+  const w=tasks.map(t=>({...t,dur:t.te!=null?t.te:t.dur}));const TE=cpm(w),by=Object.fromEntries(w.map(t=>[t.id,t]));
+  const ps=cpaths(w);const v=p=>p.reduce((a,x)=>a+(by[x].sig||0)**2,0);const best=ps.length?ps.reduce((a,b)=>v(b)>v(a)?b:a):[];
+  const sd=Math.sqrt(v(best));const o={TE,sd,path:best,rows:w.filter(t=>t.te!=null).map(t=>({t,on:best.includes(t.id)})),target};
+  if(target!=null)o.p=sd>0?phi((target-TE)/sd):(target>=TE?1:0);o.q={};for(const p of[50,80,90,95])o.q[p]=TE+zinv(p/100)*sd;return o}
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gamma(a,R){const d=a-1/3,c=1/Math.sqrt(9*d);for(;;){let x,v;do{const u1=R(),u2=R();x=Math.sqrt(-2*Math.log(u1||1e-12))*Math.cos(2*Math.PI*u2);v=1+c*x}while(v<=0);v=v*v*v;const u=R();if(u<1-.0331*x**4||Math.log(u||1e-12)<.5*x*x+d*(1-v+Math.log(v)))return d*v}}
+function mc(tasks,target,runs){
+  const ord=topo(tasks),idx=Object.fromEntries(ord.map((t,i)=>[t.id,i])),n=ord.length;
+  const pr=ord.map(t=>t.preds.map(l=>[idx[l.p],l.t,l.l])),sc=ord.map(()=>[]);pr.forEach((ps,j)=>ps.forEach(([i,ty,lag])=>sc[i].push([j,ty,lag])));
+  const R=rng(42),dist=ord.map(t=>t.te!=null&&t.b>t.a?[t.a,t.b,1+4*(t.m-t.a)/(t.b-t.a),1+4*(t.b-t.m)/(t.b-t.a)]:null),base=ord.map(t=>t.dur||0);
+  const tot=[],cc=Array(n).fill(0);
+  for(let r=0;r<runs;r++){
+    const d=base.map((b,i)=>{const q=dist[i];if(!q)return b;const x=gamma(q[2],R),y=gamma(q[3],R);return q[0]+(q[1]-q[0])*x/(x+y)});
+    const es=Array(n).fill(0),ef=Array(n).fill(0);
+    for(let j=0;j<n;j++){let e=0;for(const[i,ty,lag]of pr[j])e=Math.max(e,ty==='FS'?ef[i]+lag:ty==='SS'?es[i]+lag:ty==='FF'?ef[i]+lag-d[j]:es[i]+lag-d[j]);es[j]=e;ef[j]=e+d[j]}
+    const T=Math.max(...ef),lf=Array(n).fill(T);
+    for(let j=n-1;j>=0;j--){let v=T;for(const[k,ty,lag]of sc[j])v=Math.min(v,ty==='FS'?lf[k]-d[k]-lag:ty==='SS'?lf[k]-d[k]-lag+d[j]:ty==='FF'?lf[k]-lag:lf[k]-lag+d[j]);lf[j]=v;if(v-d[j]-es[j]<=1e-6)cc[j]++}
+    tot.push(T)}
+  tot.sort((a,b)=>a-b);const q=p=>tot[Math.min(runs-1,Math.floor(p/100*runs))];
+  const o={runs,tot,mean:tot.reduce((a,b)=>a+b,0)/runs,q:{10:q(10),50:q(50),80:q(80),90:q(90),95:q(95)},min:tot[0],max:tot.at(-1),
+    crit:ord.map((t,i)=>[t,cc[i]/runs]).sort((a,b)=>b[1]-a[1])};
+  if(target!=null)o.p=tot.filter(x=>x<=target+EPS).length/runs;return o}
+
+/* 雙代號網路圖 */
+function aoa(tasks){
+  const par={},f=x=>{if(!(x in par))par[x]=x;while(par[x]!==x){par[x]=par[par[x]];x=par[x]}return x},un=(a,b)=>{const ra=f(a),rb=f(b);if(ra!==rb)par[rb]=ra};
+  const by=Object.fromEntries(tasks.map(t=>[t.id,t])),arcs=[],msl={};f('START');f('END');
+  const hs=new Set(tasks.flatMap(t=>t.preds.map(l=>l.p)));
+  for(const t of tasks){const d=t.dur||0,Sn='S:'+t.id,En='E:'+t.id;f(Sn);f(En);
+    if(!d){un(Sn,En);msl[Sn]=t.id}else arcs.push({tail:Sn,head:En,len:d,k:'act',task:t.id});
+    if(!t.preds.length)arcs.push({tail:'START',head:Sn,len:0,k:'dummy'});
+    if(!hs.has(t.id))arcs.push({tail:En,head:'END',len:0,k:'dummy'});
+    for(const l of t.preds){const p=by[l.p],dp=p.dur||0,lab=l.t+(l.l?(l.l>0?'+':'')+l.l:'');
+      if(l.t==='FS'){if(l.l>=0)arcs.push({tail:'E:'+p.id,head:Sn,len:l.l,k:l.l?'lag':'dummy',task:t.id,label:l.l?lab:''});
+        else arcs.push({tail:'S:'+p.id,head:Sn,len:dp+l.l,k:'ov',task:t.id,label:lab,dt:'E:'+p.id,dh:Sn})}
+      else if(l.t==='SS')arcs.push({tail:'S:'+p.id,head:Sn,len:l.l,k:'ov',task:t.id,label:lab,dt:'S:'+p.id,dh:Sn});
+      else if(l.t==='FF')arcs.push({tail:'S:'+p.id,head:Sn,len:dp+l.l-d,k:'ov',task:t.id,label:lab,dt:'E:'+p.id,dh:En});
+      else arcs.push({tail:'S:'+p.id,head:Sn,len:l.l-d,k:'ov',task:t.id,label:lab,dt:'S:'+p.id,dh:En})}}
+  // 合併虛作業
+  for(let ch=true,guard=0;ch&&guard<5000;guard++){ch=false;
+    for(const a of arcs){if(a.k!=='dummy')continue;const u=f(a.tail),v=f(a.head);
+      if(u===v){arcs.splice(arcs.indexOf(a),1);ch=true;break}
+      const outU=arcs.filter(x=>f(x.tail)===u).length,inV=arcs.filter(x=>f(x.head)===v).length;
+      if(outU!==1&&inV!==1)continue;
+      const pairs=new Set();let ok=true;
+      for(const x of arcs){if(x===a||x.k!=='act')continue;let t_=f(x.tail),h_=f(x.head);if(t_===v)t_=u;if(h_===v)h_=u;const key=t_+'>'+h_;if(t_===h_||pairs.has(key)){ok=false;break}pairs.add(key)}
+      if(!ok)continue;par[v]=u;arcs.splice(arcs.indexOf(a),1);ch=true;break}}
+  const seen=new Set();for(const a of[...arcs]){const key=[f(a.tail),f(a.head),a.k,a.len,a.label].join('|');if(a.k==='dummy'&&seen.has(key))arcs.splice(arcs.indexOf(a),1);seen.add(key)}
+  // 編號
+  const nodes=new Set([f('START'),f('END')]);arcs.forEach(a=>{nodes.add(f(a.tail));nodes.add(f(a.head))});
+  const succ={},indeg={};nodes.forEach(n=>{succ[n]=new Set();indeg[n]=0});
+  arcs.forEach(a=>{const u=f(a.tail),v=f(a.head);if(!succ[u].has(v)){succ[u].add(v);indeg[v]++}});
+  const est={};for(const t of tasks){const s=f('S:'+t.id),e=f('E:'+t.id);est[s]=Math.min(est[s]??1e9,t.es);est[e]=Math.min(est[e]??1e9,t.ef)}
+  est[f('START')]=-1;est[f('END')]=1e9;
+  const ready=[...nodes].filter(n=>!indeg[n]).sort((a,b)=>(est[a]??0)-(est[b]??0)),order=[];
+  while(ready.length){const n=ready.shift();order.push(n);for(const v of succ[n])if(!--indeg[v]){ready.push(v);ready.sort((a,b)=>(est[a]??0)-(est[b]??0))}}
+  if(order.length!==nodes.size)throw new Error('雙代號轉換失敗（搭接關係造成迴圈）');
+  const no=Object.fromEntries(order.map((n,i)=>[n,i+1])),ms={};for(const[k,id]of Object.entries(msl))(ms[f(k)]??=[]).push(id);
+  const et=Object.fromEntries(order.map(n=>[n,0]));
+  for(const n of order)for(const a of arcs)if(f(a.tail)===n){const v=f(a.head);et[v]=Math.max(et[v],et[n]+a.len)}
+  const total=et[f('END')],lt=Object.fromEntries(order.map(n=>[n,total]));
+  for(const t of tasks){for(const[k,v]of[['S:'+t.id,t.ls],['E:'+t.id,t.lf]])if(k in par)lt[f(k)]=Math.min(lt[f(k)],v)}
+  for(const n of[...order].reverse())for(const a of arcs)if(f(a.tail)===n)lt[n]=Math.min(lt[n],lt[f(a.head)]-a.len);
+  return{f,arcs,order,no,ms,et,lt,total,by}}
+function aoaSVG(A,cal){
+  const{f,arcs,order,et,lt,ms,by}=A,n=Math.max(A.total,1),L=40,Rr=60,top=110,W=Math.max(900,Math.min(2200,n*14+L+Rr)),X=t=>L+(W-L-Rr)*t/n,R=15;
+  const crit=Object.fromEntries(order.map(k=>[k,Math.abs(lt[k]-et[k])<1e-9]));
+  const inc={};arcs.forEach(a=>{if(a.k==='act')(inc[f(a.head)]??=[]).push(f(a.tail))});
+  const lanes={},segs={},lane={};
+  const ok=(k,x,ln)=>{if((lanes[ln]||[]).some(x2=>Math.abs(x-x2)<=56))return null;const nw=[];
+    for(const p of inc[k]||[]){if(!(p in lane))continue;const xa=X(et[p])+(lane[p]===ln?0:44);if(lane[p]===ln&&(lanes[ln]||[]).some(x2=>xa+1<x2&&x2<x-1))return null;nw.push([xa,x])}
+    for(const[a0,b0]of nw)if((segs[ln]||[]).some(([a1,b1])=>a0<b1-1&&a1<b0-1))return null;
+    if((segs[ln]||[]).some(([a1,b1])=>a1+1<x&&x<b1-1))return null;return nw};
+  for(const k of[...order].sort((a,b)=>(crit[a]?0:1)-(crit[b]?0:1)||et[a]-et[b])){const x=X(et[k]);
+    const cands=crit[k]?[0,1,-1,2,-2,3,-3,4,-4,5,-5]:[1,-1,2,-2,3,-3,4,-4,5,-5,0];let done=false;
+    for(const ln of cands){const nw=ok(k,x,ln);if(nw){(lanes[ln]??=[]).push(x);(segs[ln]??=[]).push(...nw);lane[k]=ln;done=true;break}}
+    if(!done){const ln=Math.max(...Object.keys(lanes).map(Number))+1;lanes[ln]=[x];lane[k]=ln}}
+  const lmin=Math.min(...Object.values(lane)),lmax=Math.max(...Object.values(lane)),gap=92,H=top+(lmax-lmin+1)*gap+50,Y=k=>top+30+(lane[k]-lmin)*gap;
+  const AC='#f2600c',GR='#8d989f',TE='#2a8f9f';
+  let o=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" font-size="11" style="font-family:inherit;display:block"><defs>${[['ma',GR],['mc',AC],['mo',TE]].map(([i,c])=>`<marker id="${i}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`).join('')}</defs>`;
+  const step=n<=120?5:10;
+  for(let t=0;t<=n+1e-9;t+=step){const x=X(t);o+=`<line x1="${x}" x2="${x}" y1="56" y2="${H-20}" style="stroke:var(--line)"/><text x="${x}" y="50" text-anchor="middle" style="fill:var(--mute)" font-size="10">${t}</text>`;
+    if(cal&&t>0){const d=cal.day(t-1);o+=`<text x="${x}" y="36" text-anchor="middle" style="fill:var(--mute)" font-size="9">${d.getMonth()+1}/${d.getDate()}</text>`}}
+  o+=`<text x="${L}" y="14" style="fill:var(--mute)">時間刻度：工作日（事件依最早時間 ET 定位）</text>`;
+  const fit=(s,room)=>{const k=Math.max(1,Math.floor(room/11.5));return s.length<=k?s:s.slice(0,Math.max(1,k-1))+'…'};
+  const path=(u,v,bend=0,bow=false)=>{const x1=X(et[u]),y1=Y(u),x2=X(et[v]),y2=Y(v),k=R*.72;
+    if(Math.abs(y1-y2)<1&&bow&&x2-x1>2*R){const h=30+Math.min(30,(x2-x1)/12),mx=(x1+x2)/2;return[`M${x1+k} ${y1-k} Q${mx} ${y1-2*h} ${x2-k-2} ${y2-k-2}`,mx,y1-h-4,x2-x1]}
+    if(Math.abs(y1-y2)<1)return[`M${x1+R} ${y1} L${x2-R-2} ${y2}`,(x1+x2)/2,y1-6,x2-x1-2*R];
+    if(x2-x1<2*R+14){const cx=Math.max(x1,x2)+40+bend;return[`M${x1+k} ${y1+(y2>y1?k:-k)} C${cx} ${y1} ${cx} ${y2} ${x2+R} ${y2}`,cx-10,(y1+y2)/2,60]}
+    const sy=y2>y1?1:-1,tw=Math.min(44,Math.max(18,(x2-x1-R)/2));return[`M${x1+k} ${y1+sy*k} C${x1+tw*.6} ${y1+sy*30} ${x1+tw*.4} ${y2} ${x1+tw} ${y2} L${x2-R-2} ${y2}`,(x1+tw+x2-R)/2,y2-6,x2-x1-tw-R]};
+  for(const a of[...arcs].sort((a,b)=>(a.k!=='act')-(b.k!=='act'))){
+    const u=f(a.k==='ov'?a.dt:a.tail),v=f(a.k==='ov'?a.dh:a.head);if(u===v)continue;const t=by[a.task];
+    if(a.k==='act'){const c=t.tf<=EPS,col=c?AC:GR,[d,lx,ly,room]=path(u,v);
+      o+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="${c?2.6:1.6}" marker-end="url(#${c?'mc':'ma'})"/><text x="${lx}" y="${ly}" text-anchor="middle" fill="${col}" font-weight="700"><title>${esc(t.id+' '+t.name)}</title>${esc(fit(t.id+' '+t.name,room))}</text><text x="${lx}" y="${ly+17}" text-anchor="middle" style="fill:var(--mute)">${g(t.dur)}天</text>`}
+    else if(a.k==='ov'){const[d,lx,ly]=path(u,v,20,true);o+=`<path d="${d}" fill="none" stroke="${TE}" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#mo)"/><text x="${lx}" y="${ly}" text-anchor="middle" fill="${TE}" font-weight="700" font-size="10">${esc(a.label)}</text>`}
+    else{const tf=lt[v]-et[u]-a.len,c=tf<=EPS,col=c?AC:GR,[d,lx,ly]=path(u,v,0,true);
+      o+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#${c?'mc':'ma'})"/>`+(a.label?`<text x="${lx}" y="${ly}" text-anchor="middle" fill="${col}" font-size="10">${esc(a.label)}</text>`:'')}}
+  for(const k of order){const x=X(et[k]),y=Y(k),c=crit[k],st=c?AC:GR;
+    o+=ms[k]?`<path d="M${x} ${y-R-3} L${x+R+3} ${y} L${x} ${y+R+3} L${x-R-3} ${y}Z" style="fill:var(--panel)" stroke="${st}" stroke-width="2"/><text x="${x}" y="${y+R+30}" text-anchor="middle" fill="${st}" font-size="10" font-weight="700">◆${esc(ms[k].join('、'))}</text>`
+      :`<circle cx="${x}" cy="${y}" r="${R}" style="fill:var(--panel)" stroke="${st}" stroke-width="${c?2:1.2}"/>`;
+    o+=`<text x="${x}" y="${y+4}" text-anchor="middle" font-weight="700" style="fill:var(--ink)">${A.no[k]}</text><text x="${x}" y="${y+R+14}" text-anchor="middle" style="fill:var(--mute)" font-size="9">${g(et[k])}/${g(lt[k])}</text>`}
+  return o+'</svg>'}
+
+/* 直方圖 */
+function barsSVG(vals,cap,col,label,opt={}){
+  const n=Math.max(vals.length,1),top=Math.max(...vals,cap||0,1),W=1100,H=opt.h||120,pl=34,pb=18,cw=(W-pl-6)/n,sy=(H-pb-26)/top,x0=opt.x0??1;
+  let o=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:560px;display:block" font-size="11"><text x="2" y="12" style="fill:var(--ink)" font-weight="700">${esc(label)}</text>`;
+  const st=Math.max(1,Math.floor(top/4)||1);for(let k=0;k<=top;k+=st){const y=H-pb-k*sy;o+=`<line x1="${pl}" x2="${W-6}" y1="${y}" y2="${y}" style="stroke:var(--line)"/><text x="${pl-4}" y="${y+3}" text-anchor="end" style="fill:var(--mute)">${k}</text>`}
+  vals.forEach((v,i)=>{if(v<=0)return;const c=cap!=null&&v>cap+EPS?'var(--acc)':col;o+=`<rect x="${pl+i*cw}" y="${H-pb-v*sy}" width="${Math.max(cw-.6,.6)}" height="${v*sy}" style="fill:${c}"><title>${opt.unit||'第'} ${i+x0} ${opt.unit?'':'天'}：${g(v)}</title></rect>`});
+  if(cap!=null){const y=H-pb-cap*sy;o+=`<line x1="${pl}" x2="${W-6}" y1="${y}" y2="${y}" style="stroke:var(--ink)" stroke-dasharray="5 3"/><text x="${W-8}" y="${y-3}" text-anchor="end" style="fill:var(--ink)">可用 ${g(cap)}</text>`}
+  const ts=n<=40?2:n<=150?10:20;for(let i=0;i<n;i+=ts)o+=`<text x="${pl+i*cw}" y="${H-4}" style="fill:var(--mute)">${i+x0}</text>`;
+  for(const[nm,x,c]of opt.marks||[]){const xx=pl+(x-x0+.5)*cw;o+=`<line x1="${xx}" x2="${xx}" y1="14" y2="${H-pb}" style="stroke:${c}" stroke-dasharray="3 2"/><text x="${xx+3}" y="24" style="fill:${c}">${esc(nm)}</text>`}
+  return o+'</svg>'}
+function curveSVG(steps){
+  const pts=steps.filter(s=>s.tc!=null).map(s=>[s.T,s.tc]).sort((a,b)=>a[0]-b[0]);if(pts.length<2)return'';
+  let lo=Math.min(...pts.map(p=>p[1])),hi=Math.max(...pts.map(p=>p[1]));const pad=(hi-lo)*.15||1;lo-=pad;hi+=pad;
+  const W=760,H=240,L=64,Rr=20,T=24,B=34,xl=pts[0][0],xh=pts.at(-1)[0],X=x=>L+(x-xl)/((xh-xl)||1)*(W-L-Rr),Y=y=>T+(1-(y-lo)/(hi-lo))*(H-T-B);
+  let o=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block" font-size="11"><text x="${L}" y="12" style="fill:var(--ink)" font-weight="700">總成本（直接＋間接）與總工期</text>`;
+  for(let k=0;k<5;k++){const y=lo+(hi-lo)*k/4;o+=`<line x1="${L}" x2="${W-Rr}" y1="${Y(y)}" y2="${Y(y)}" style="stroke:var(--line)"/><text x="${L-6}" y="${Y(y)+4}" text-anchor="end" style="fill:var(--mute)">${money(y)}</text>`}
+  const st=xh-xl<=25?1:2;for(let x=xl;x<=xh;x+=st)o+=`<text x="${X(x)}" y="${H-18}" text-anchor="middle" style="fill:var(--mute)">${x}</text>`;
+  o+=`<text x="${(L+W-Rr)/2}" y="${H-3}" text-anchor="middle" style="fill:var(--mute)">總工期（工作日）</text><polyline fill="none" style="stroke:var(--steel)" stroke-width="2" points="${pts.map(([a,b])=>X(a)+','+Y(b)).join(' ')}"/>`;
+  pts.forEach(([a,b])=>o+=`<circle cx="${X(a)}" cy="${Y(b)}" r="2.6" style="fill:var(--steel)"><title>${a} 天：${money(b)}</title></circle>`);
+  const best=pts.reduce((a,b)=>b[1]<a[1]?b:a);
+  for(const[[a,b],tx,c]of[[best,'最低總成本','var(--acc)'],[pts[0],'最短工期','var(--ink)']])o+=`<circle cx="${X(a)}" cy="${Y(b)}" r="5" style="fill:${c}"/><text x="${X(a)+(a===xl?6:0)}" y="${Y(b)-9}" text-anchor="${a===xl?'start':'middle'}" style="fill:${c}" font-weight="700">${tx} ${a} 天</text>`;
+  return o+'</svg>'}
+
+function advanced(){
+  const A={},ts=M.tasks,cal=M.cal,total=M.total,target=num(S.contract);
+  A.ms=ts.filter(t=>t.dur===0||t.target).sort((a,b)=>a.ef-b.ef).map(t=>{const r={t,at:t.ef,date:cal.day(Math.max(t.ef-1,0)),path:drive(ts,t.id)};
+    if(t.target){r.tgt=cal.idx(t.target);r.slack=r.tgt-t.ef}return r});
+  for(const r of A.ms)if(r.slack<0)M.issues.unshift({id:r.t.id,lv:'複核',m:`里程碑預計 ${fd(r.date)} 達成，晚於目標 ${fd(r.t.target)}（落後 ${-r.slack} 天）`});
+  try{A.aoa=aoa(ts)}catch(e){A.aoaErr=e.message}
+  if(ts.some(t=>Object.keys(t.res).length)){A.res=resources(ts,total,parseCaps(S.caps));if(A.res)M.issues.push(...A.res.issues)}
+  if(ts.some(t=>t.slope!=null)){A.cost=crash(ts,num(S.indirect));if(num(S.indirect)==null)M.issues.push({id:'—',lv:'待確認',m:'未提供每日間接成本，只能算最短工期，無法求最低成本工期'})}
+  if(ts.some(t=>t.te!=null)){A.pert=pert(ts,target);if(S.method==='mc')A.mc=mc(ts,target,Math.max(100,Math.min(20000,+S.runs||2000)))}
+  else if(S.method!=='single')M.issues.push({id:'—',lv:'待確認',m:'選擇三時／機率估計，但沒有任務填寫樂觀／最可能／悲觀工期'});
+  const subs=[...new Set(ts.map(t=>t.sub).filter(Boolean))];
+  if(subs.length){const sub=Object.fromEntries(ts.map(t=>[t.id,t.sub]));
+    A.subs=subs.map(s=>{const v=ts.filter(t=>t.sub===s),a=Math.min(...v.map(t=>t.es)),b=Math.max(...v.map(t=>t.ef));
+      return{s,v,a,b,crit:v.filter(t=>t.tf<=EPS).map(t=>t.id),iface:[...new Set(v.flatMap(t=>t.preds.filter(l=>sub[l.p]!==s).map(l=>`${l.p}→${t.id}`)))]}})}
+  return A}
+
+function renderAdv(){
+  const at=$('at');
+  const cols=[['sub','子計畫'],['res','資源（名稱×數量）'],['cost','直接成本','n'],['cdur','趕工工期','n'],['ccost','趕工成本','n'],['a','樂觀 a','n'],['m','最可能 m','n'],['b','悲觀 b','n'],['target','目標日期','d']];
+  const byId=Object.fromEntries((M.tasks||[]).map(t=>[t.id,t]));
+  at.innerHTML=`<thead><tr><th>任務</th>${cols.map(c=>`<th>${c[1]}</th>`).join('')}<th class="r">斜率／te</th></tr></thead><tbody>`+S.tasks.map((r,i)=>{const t=byId[String(r.id).trim()];
+    return`<tr><td style="white-space:nowrap"><b>${esc(r.id)}</b> <span class="note">${esc(String(r.name||'').slice(0,8))}</span></td>${cols.map(c=>`<td><input ${c[2]==='d'?'type="date"':''} class="${c[2]==='n'?'n':''}" data-i="${i}" data-k="${c[0]}" value="${esc(r[c[0]]??'')}" aria-label="${esc(r.id)} ${c[1]}" style="${c[0]==='res'?'min-width:190px':c[0]==='sub'?'min-width:110px':''}"></td>`).join('')}
+    <td class="r note">${t?[t.slope!=null?`${g(t.slope)}/天`:'',t.te!=null?`te ${g(t.te)}`:''].filter(Boolean).join('<br>'):''}</td></tr>`}).join('')+'</tbody>';
+  const box=$('adv');
+  if(M.err||M.blocked||!M.adv){box.innerHTML='<div class="card note">請先在「任務與工期」補齊待確認資料。</div>';return}
+  const A=M.adv,c=M.cal;let h='';
+  // 工期估計
+  if(A.pert){const P=A.pert,q=P.q;h+=`<div class="card"><h2>工期估計：${{single:'單時估計（目前排程）',pert:'三時估計（PERT）',mc:'機率工時（蒙地卡羅）'}[S.method]}</h2>
+    <div class="kpis" style="margin:0 0 12px"><div class="k"><span class="num">${g(P.TE)}</span><span>PERT 期望總工期 TE（天）</span></div><div class="k"><span class="num">${P.sd.toFixed(2)}</span><span>要徑標準差 σ（天）</span></div>
+    <div class="k"><span class="num">${q[80].toFixed(1)}／${q[90].toFixed(1)}</span><span>P80／P90（常態近似）</span></div>${P.p!=null?`<div class="k hot"><span class="num">${(P.p*100).toFixed(1)}%</span><span>${P.target} 天內完工機率（PERT）</span></div>`:''}</div>
+    <div class="scroll"><table class="stack"><thead><tr><th>任務</th><th class="r">a</th><th class="r">m</th><th class="r">b</th><th class="r">te=(a+4m+b)/6</th><th class="r">σ=(b−a)/6</th><th class="r">σ²</th></tr></thead><tbody>${P.rows.map(({t,on})=>`<tr><td class="${on?'crit':''}">${esc(t.id)} ${esc(t.name)}</td><td class="r">${g(t.a)}</td><td class="r">${g(t.m)}</td><td class="r">${g(t.b)}</td><td class="r">${t.te.toFixed(2)}</td><td class="r">${t.sig.toFixed(2)}</td><td class="r">${(t.sig**2).toFixed(2)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note">橘色為 PERT 要徑（以不進位的 te 計算）：${esc(P.path.join('→'))}。完工機率 Z=(T−TE)/σ。${S.method==='single'?'目前排程採單時工期；切換為三時或機率估計後，排程工期改用 te 無條件進位。':'排程工期採 te 無條件進位的整數天。'}</p>`;
+    if(A.mc){const m=A.mc,lo=Math.floor(m.min),hi=Math.floor(m.max),hist=Array(hi-lo+1).fill(0);m.tot.forEach(x=>hist[Math.floor(x)-lo]++);
+      const mk=[[`P50 ${m.q[50].toFixed(1)}`,m.q[50],'var(--ink)'],[`P90 ${m.q[90].toFixed(1)}`,m.q[90],'var(--acc)']];if(P.target)mk.push([`合約 ${P.target}`,P.target,'var(--river)']);
+      h+=`<h3 style="margin:16px 0 6px">蒙地卡羅模擬（${m.runs} 次，Beta-PERT 抽樣）</h3><div class="scroll">${barsSVG(hist,null,'var(--steel)','總工期分佈（次數）',{h:150,x0:lo,marks:mk,unit:'總工期'})}</div>
+      <p>平均 <b>${m.mean.toFixed(1)}</b> 天；P10 ${m.q[10].toFixed(1)}、P50 ${m.q[50].toFixed(1)}、P80 <b>${m.q[80].toFixed(1)}</b>、P90 ${m.q[90].toFixed(1)}、P95 ${m.q[95].toFixed(1)} 天${m.p!=null?`；<b>${P.target} 天內完工機率 ${(m.p*100).toFixed(1)}%</b>`:''}。</p>
+      <details><summary>關鍵性指標（模擬中位於要徑的比例）</summary><table><tbody>${m.crit.filter(x=>x[1]>.001).map(([t,v])=>`<tr><td>${esc(t.id)} ${esc(t.name)}</td><td class="r">${Math.round(v*100)}%</td></tr>`).join('')}</tbody></table></details>`}
+    else h+=`<p class="note">選「機率工時（蒙地卡羅）」可看工期分佈與 P80／P90。</p>`;
+    h+='</div>'}
+  // 里程碑
+  if(A.ms.length)h+=`<div class="card"><h2>里程碑工期與要徑</h2><div class="scroll"><table class="stack"><thead><tr><th>里程碑</th><th class="r">累計工期</th><th>預計日期</th><th>目標日期</th><th class="r">餘裕</th><th>狀態</th><th>里程碑要徑</th></tr></thead><tbody>${A.ms.map(r=>`<tr><td><b>${esc(r.t.id)}</b> ${esc(r.t.name)}</td><td class="r">${r.at}</td><td>${fd(r.date)}</td><td>${r.t.target?fd(r.t.target):'—'}</td><td class="r">${r.slack??'—'}</td><td>${r.slack==null?'<span class="tag t-p">無目標</span>':r.slack>=0?'<span class="tag t-l">符合</span>':`<span class="tag t-h">落後 ${-r.slack} 天</span>`}</td><td>${esc(r.path.join(' → '))}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note">累計工期＝開工到里程碑的工作日數；餘裕＝目標日的工作日序號 − 累計工期。里程碑要徑是控制該里程碑日期的作業鏈，縮短其中作業才能讓里程碑提前。</p></div>`;
+  // AOA
+  if(A.aoa){const a=A.aoa;h+=`<div class="card"><h2>雙代號網路圖（AOA／ADM，時標）</h2><div class="scroll">${aoaSVG(a,c)}</div>
+    <p class="note">圓圈為事件（編號 i&lt;j，下方為 ET／LT），實線箭線為作業，灰色虛線為虛作業或 FS 時距，青色虛線為 SS／FF／SF 搭接（FF 連兩完成事件、SF 由開始事件連到完成事件），菱形為里程碑事件。共 ${a.order.length} 個事件、${a.arcs.filter(x=>x.k==='act').length} 條作業箭線。</p>
+    <details><summary>事件表</summary><table><thead><tr><th>事件</th><th class="r">ET</th><th class="r">LT</th><th class="r">時差</th><th>說明</th></tr></thead><tbody>${a.order.map(k=>`<tr><td class="${a.lt[k]-a.et[k]<=EPS?'crit':''}">${a.no[k]}</td><td class="r">${g(a.et[k])}</td><td class="r">${g(a.lt[k])}</td><td class="r">${g(a.lt[k]-a.et[k])}</td><td>${k===a.f('START')?'開工':k===a.f('END')?'完工':a.ms[k]?'里程碑 '+esc(a.ms[k].join('、')):''}</td></tr>`).join('')}</tbody></table></details></div>`}
+  else if(A.aoaErr)h+=`<div class="card msg">${esc(A.aoaErr)}</div>`;
+  // 子計畫
+  if(A.subs){const pick=S.subView&&A.subs.some(x=>x.s===S.subView)?S.subView:'';
+    let gt=M.tasks;if(pick){const v=A.subs.find(x=>x.s===pick).v,ids=new Set(v.map(t=>t.id)),ext=new Set(v.flatMap(t=>t.preds.map(l=>l.p)).filter(id=>!ids.has(id)));
+      gt=[...M.tasks.filter(t=>ext.has(t.id)).map(t=>({...t,name:'【介面】'+t.name})),...v]}
+    h+=`<div class="card"><h2>主計畫與子計畫</h2><div class="scroll"><table class="stack"><thead><tr><th>子計畫</th><th class="r">任務數</th><th>開始</th><th>完成</th><th class="r">跨度</th><th>關鍵任務</th><th>跨子計畫介面</th></tr></thead><tbody>${A.subs.map(x=>`<tr><td><b>${esc(x.s)}</b></td><td class="r">${x.v.length}</td><td>${fd(c.day(x.a))}</td><td>${fd(c.day(Math.max(x.b-1,0)))}</td><td class="r">${x.b-x.a}</td><td>${esc(x.crit.join('、')||'—')}</td><td>${esc(x.iface.join('、')||'—')}</td></tr>`).join('')}</tbody></table></div>
+    <div class="row" style="margin-top:12px"><label class="f">檢視<select id="subView"><option value="">主計畫（全部）</option>${A.subs.map(x=>`<option ${x.s===pick?'selected':''}>${esc(x.s)}</option>`).join('')}</select></label></div>
+    <div class="gantt">${ganttHTML(gt,M.total)}</div>
+    <p class="note">選擇子計畫時，其他子計畫的緊前作業以【介面】列出，日期取自主計畫。命令列工具可用 <code>split</code> 把主計畫拆成子計畫檔、<code>merge</code> 把多個子計畫合併回主計畫。</p></div>`}
+  // 資源
+  const R=A.res;if(R){const pal=['var(--river)','var(--steel)','#b08a2e','#6a8f4e','#8a5a9e'];
+    h+=`<div class="card"><h2>共用資源與可調度工項</h2><div class="scroll">${R.names.map((n,i)=>barsSVG(R.P[n],R.caps[n],pal[i%pal.length],n+'（每日需求）')).join('')}</div><p class="note">橘色＝超過可用數量；虛線＝可用數量。</p>`;
+    if(R.conf.length){h+=`<table class="stack"><thead><tr><th>資源</th><th>衝突期間</th><th class="r">需求／可用</th><th>使用工項</th></tr></thead><tbody>${R.conf.map(x=>`<tr><td><b>${esc(x.r)}</b></td><td>第 ${x.a}–${x.b} 天</td><td class="r">${g(x.peak)}／${g(x.cap)}</td><td>${x.users.map(t=>t.tf>EPS?`<span class="tag t-l">可調度</span> <b>${esc(t.id)} ${esc(t.name)}</b>（TF=${g(t.tf)}，可於第 ${t.es+1}–${t.ls+1} 天開工）`:`<span class="tag t-h">要徑</span> ${esc(t.id)} ${esc(t.name)}`).join('<br>')}</td></tr>`).join('')}</tbody></table>`;
+      if(R.lv){const L=R.lv;h+=`<p><b>資源平衡建議：</b>${L.moved.map(m=>`${esc(m.t.id)} 延後 ${m.sh} 天（${m.sh<=m.t.tf?'在時差內':'超出時差'}）`).join('、')||'不需移動'}；平衡後總工期 <b>${L.total}</b> 工作日（${L.total===M.total?'不影響總工期':'延長 '+(L.total-M.total)+' 天'}）。</p>
+        <div class="scroll">${R.names.filter(n=>R.conf.some(x=>x.r===n)).map(n=>barsSVG(L.P[n],R.caps[n],'var(--ok)',n+'（平衡後）')).join('')}</div>`}}
+    else h+='<p class="msg ok">各資源每日需求都在可用數量內，沒有衝突。</p>';
+    h+=`<details><summary>各資源使用工項</summary><table><thead><tr><th>資源</th><th>任務</th><th class="r">數量</th><th class="r">ES</th><th class="r">LS</th><th class="r">TF</th><th>調度</th></tr></thead><tbody>${R.names.flatMap(n=>M.tasks.filter(t=>t.res[n]).sort((a,b)=>a.es-b.es).map(t=>`<tr><td>${esc(n)}</td><td>${esc(t.id)} ${esc(t.name)}</td><td class="r">${g(t.res[n])}</td><td class="r">${t.es+1}</td><td class="r">${t.ls+1}</td><td class="r">${g(t.tf)}</td><td>${t.tf>EPS?'<span class="tag t-l">可調度</span>':'<span class="tag t-h">要徑</span>'}</td></tr>`)).join('')}</tbody></table></details></div>`}
+  // 成本
+  const C=A.cost;if(C){const box=(tt,s,nt)=>`<div class="k ${tt==='最低總成本工期'?'hot':''}"><span>${tt}</span><span class="num">${s?s.T+' 天':'待確認'}</span><span>${s?`直接 ${money(s.dc)}${s.tc!=null?`・總成本 ${money(s.tc)}`:''}`:'未提供每日間接成本'}</span>${s?`<div class="note" style="color:var(--ink)">要徑：${esc(s.paths.map(p=>p.join('→')).join('；'))}</div>`:''}<div class="note">${nt}</div></div>`;
+    h+=`<div class="card"><h2>成本與工期：最低成本要徑、最短工期要徑</h2><div class="kpis" style="margin:0 0 12px">${box('正常工期',C.normal,'全部作業採正常工期與正常成本')}${box('最低總成本工期',C.best,C.ind!=null?`直接成本＋每日間接 ${g(C.ind)}×工期 最小`:'')}${box('最短工期',C.short,`全部作業都趕工也只到 ${C.allT} 天，直接成本卻達 ${money(C.allDirect)}`)}</div>
+    ${C.best?curveSVG(C.steps):''}<div class="scroll"><table class="stack"><thead><tr><th>步驟</th><th class="r">總工期</th><th>本步趕工</th><th class="r">直接成本</th><th class="r">間接成本</th><th class="r">總成本</th></tr></thead><tbody>${C.steps.map((s,i)=>`<tr${s===C.best?' style="background:var(--acc2)"':''}><td>${i}</td><td class="r">${s.T}</td><td>${esc(s.act)}</td><td class="r">${money(s.dc)}</td><td class="r">${money(s.ic)}</td><td class="r">${money(s.tc)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note">每一步在所有要徑上找成本斜率總和最低的作業組合各縮短 1 天；縮短後總工期沒變（例如被搭接關係卡住）的組合會被排除。底色列為最低總成本點。${S.method!=='single'?'成本資料對應正常工期，本節一律以單時工期計算。':''}</p></div>`}
+  if(!h)h='<div class="card note">在上表填入子計畫、資源、成本或三時資料，就會出現對應分析。</div>';
+  box.innerHTML=h;
+  const sv=$('subView');if(sv)sv.addEventListener('change',e=>{S.subView=e.target.value;renderAdv();save()});
 }
 
 /* ---------- 繪製 ---------- */
@@ -443,10 +738,14 @@ function renderExport(){
   for(const h of c.hol)o+=`<WeekDay><DayType>0</DayType><DayWorking>0</DayWorking><TimePeriod><FromDate>${h}T00:00:00</FromDate><ToDate>${h}T23:59:00</ToDate></TimePeriod></WeekDay>`;
   o+=`</WeekDays></Calendar></Calendars>\n<Tasks>\n`;let seq=0,nu=tasks.length+1;
   const T=(u,name,lv,on,s,f,d,ms,sum,links,notes)=>`<Task><UID>${u}</UID><ID>${++seq}</ID><Name>${x(name)}</Name><Type>1</Type><IsNull>0</IsNull><OutlineNumber>${on}</OutlineNumber><OutlineLevel>${lv}</OutlineLevel><Start>${s}</Start><Finish>${f}</Finish><Duration>PT${d*8}H0M0S</Duration><DurationFormat>7</DurationFormat><Milestone>${ms?1:0}</Milestone><Summary>${sum?1:0}</Summary><Manual>0</Manual>${notes?`<Notes>${x(notes)}</Notes>`:''}${(links||[]).map(l=>`<PredecessorLink><PredecessorUID>${uid[l.p]}</PredecessorUID><Type>${tc[l.t]}</Type><CrossProject>0</CrossProject><LinkLag>${l.l*4800}</LinkLag><LagFormat>7</LagFormat></PredecessorLink>`).join('')}</Task>\n`;
-  const pk=[...new Set(tasks.map(t=>t.pkg).filter(Boolean))];let n=0;
+  let n=0;
   const leaf=(t,lv,on)=>T(uid[t.id],t.name,lv,on,sd(t)+(t.dur?'T08:00:00':'T17:00:00'),fdt(t)+'T17:00:00',t.dur,!t.dur,false,t.preds,`任務ID：${t.id}；工期依據：${t.basis}；資料來源：${t.src||'待確認'}`);
-  for(const p of pk){n++;const ms=tasks.filter(t=>t.pkg===p);o+=T(nu++,p,1,n,sd(ms.reduce((a,b)=>a.es<=b.es?a:b))+'T08:00:00',fdt(ms.reduce((a,b)=>a.ef>=b.ef?a:b))+'T17:00:00',Math.max(...ms.map(t=>t.ef))-Math.min(...ms.map(t=>t.es)),false,true);ms.forEach((t,k)=>o+=leaf(t,2,`${n}.${k+1}`))}
-  tasks.filter(t=>!t.pkg).forEach(t=>o+=leaf(t,1,++n));
+  const sum=(nm,ms,lv,on)=>T(nu++,nm,lv,on,sd(ms.reduce((a,b)=>a.es<=b.es?a:b))+'T08:00:00',fdt(ms.reduce((a,b)=>a.ef>=b.ef?a:b))+'T17:00:00',Math.max(...ms.map(t=>t.ef))-Math.min(...ms.map(t=>t.es)),false,true);
+  const grp=(ms,keys,lv,pre)=>{if(!keys.length){ms.forEach((t,k)=>o+=leaf(t,lv,pre+(k+1)));return}
+    const key=keys[0],names=[...new Set(ms.map(t=>t[key]).filter(Boolean))];if(!names.length)return grp(ms,keys.slice(1),lv,pre);let k=0;
+    for(const nm of names){k++;const sub=ms.filter(t=>t[key]===nm);o+=sum(nm,sub,lv,pre+k);grp(sub,keys.slice(1),lv+1,pre+k+'.')}
+    ms.filter(t=>!t[key]).forEach(t=>o+=leaf(t,lv,pre+(++k)))};
+  grp(tasks,['sub','pkg'],1,'');
   $('xml').value=o+'</Tasks></Project>';
   const q=v=>/[",\n]/.test(v)?`"${String(v).replace(/"/g,'""')}"`:v;
   $('csv').value=['任務ID,任務名稱,工期,緊前任務,ES,EF,LS,LF,TF,開始,完成,關鍵'].concat(tasks.map(t=>[t.id,t.name,t.dur,t.preds.map(l=>l.p+(l.t!=='FS'||l.l?l.t:'')+(l.l?(l.l>0?'+':'')+l.l:'')).join(' '),t.dur?t.es+1:t.es,t.ef,t.dur?t.ls+1:t.ls,t.lf,t.tf,sd(t),fdt(t),t.tf<=0?'是':'否'].map(q).join(','))).join('\n');
@@ -479,20 +778,22 @@ function renderStage(){
     `<div class="k"><span class="path">${esc(M.chain.join('-'))}</span><span>基準關鍵線路</span></div>`)}
   $('kpis').innerHTML=k.join('');
 }
-function all(){compute();renderTasks();renderSchedule();renderTracking();renderExport();renderStage();save()}
+function all(){compute();renderTasks();renderSchedule();renderTracking();renderAdv();renderExport();renderStage();save()}
 
 /* ---------- 互動 ---------- */
 const bindSet=(id,k)=>{$(id).value=S[k]??'';$(id).addEventListener('change',e=>{push();S[k]=e.target.value;all()})};
 bindSet('proj','proj');bindSet('start','start');bindSet('wd','wd');bindSet('contract','contract');bindSet('hol','hol');bindSet('sdate','sdate');
+bindSet('method','method');bindSet('runs','runs');bindSet('indirect','indirect');bindSet('caps','caps');
+$('at').addEventListener('change',e=>{const el=e.target;if(el.dataset.i==null)return;push();S.tasks[+el.dataset.i][el.dataset.k]=el.value;all()});
 $('warn').addEventListener('change',all);$('alert').addEventListener('change',all);
 $('tt').addEventListener('change',e=>{const el=e.target;if(el.dataset.i==null)return;push();S.tasks[+el.dataset.i][el.dataset.k]=el.value;all();
   const f=$('tt').querySelector(`[data-i="${el.dataset.i}"][data-k="${el.dataset.k}"]`);});
 $('tt').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;push();S.tasks.splice(+b.dataset.del,1);all()});
 $('pt').addEventListener('change',e=>{const el=e.target;if(!el.dataset.p)return;push();(S.prog[el.dataset.p]??={})[el.dataset.k]=el.value;all()});
 $('add').addEventListener('click',()=>{push();const used=new Set(S.tasks.map(t=>t.id));let i=0,id;do{id='T'+(++i)}while(used.has(id));
-  const last=S.tasks[S.tasks.length-1];S.tasks.push({id,pkg:'',name:'新任務',unit:'',qty:'',rate:'',crews:'',dur:'待確認',preds:last?last.id:'',src:''});all()});
-$('undo').addEventListener('click',()=>{const h=hist.pop();if(!h)return;S=JSON.parse(h);['proj','start','wd','contract','hol','sdate'].forEach(k=>$(k).value=S[k]??'');all()});
-$('reset').addEventListener('click',()=>{push();S=clone(PRESET);['proj','start','wd','contract','hol','sdate'].forEach(k=>$(k).value=S[k]??'');all()});
+  const last=S.tasks[S.tasks.length-1];S.tasks.push({id,pkg:'',name:'新任務',unit:'',qty:'',rate:'',crews:'',dur:'待確認',preds:last?last.id:'',src:'',sub:last?last.sub||'':''});all()});
+$('undo').addEventListener('click',()=>{const h=hist.pop();if(!h)return;S=JSON.parse(h);['proj','start','wd','contract','hol','sdate','method','runs','indirect','caps'].forEach(k=>$(k).value=S[k]??'');all()});
+$('reset').addEventListener('click',()=>{push();S=clone(PRESET);['proj','start','wd','contract','hol','sdate','method','runs','indirect','caps'].forEach(k=>$(k).value=S[k]??'');all()});
 $('day').addEventListener('input',renderStage);
 const setMode=m=>{mode=m;$('mBase').setAttribute('aria-pressed',m==='base');$('mFc').setAttribute('aria-pressed',m==='fc');renderStage()};
 $('mBase').addEventListener('click',()=>setMode('base'));$('mFc').addEventListener('click',()=>setMode('fc'));
@@ -502,7 +803,7 @@ $('play').addEventListener('click',()=>{if(playing)return stop();const r=$('day'
   playing=setInterval(()=>{r.value=Math.min(+r.max,+r.value+(fast?10:1));renderStage();if(+r.value>=+r.max)stop()},fast?400:90)});
 document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{const id=b.dataset.copy,out=$(id==='xml'?'cx':'cc');
   try{await navigator.clipboard.writeText($(id).value);out.textContent='已複製'}catch(e){$(id).select();out.textContent='請按 Ctrl+C 複製已選取的內容'}}));
-const route=()=>{const h=(location.hash||'#tasks').slice(1);const t=['tasks','schedule','tracking','export'].includes(h)?h:'tasks';
+const route=()=>{const h=(location.hash||'#tasks').slice(1);const t=['tasks','schedule','tracking','adv','export'].includes(h)?h:'tasks';
   document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!=='s-'+t);
   document.querySelectorAll('nav a').forEach(a=>a.dataset.t===t?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))};
 window.addEventListener('hashchange',route);route();
