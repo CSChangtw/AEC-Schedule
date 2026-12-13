@@ -1,0 +1,51 @@
+# AEC-Schedule｜工程進度規劃助理（繁體中文）
+
+這是 Claude 的 Agent 技能：從施工資料一路做到可管控的進度計畫。
+
+1. **施工資料整理**：產出資料索引表、缺失資訊清單、來源追溯表
+2. **WBS 任務拆解**：依專業／區域分工作包，每項任務給唯一 ID
+3. **工程量與工期計算**：工期 = 工程量 ÷（班組日產能 × 班組數量）
+4. **邏輯關係與關鍵線路**：支援 FS／SS／FF／SF 與搭接，計算 ES／EF／LS／LF／TF
+5. **橫道圖與網路圖**：產出 Excel、Microsoft Project XML、HTML 報告
+6. **進度追蹤與糾偏**：偏差分析、高／中／低預警、三種糾偏方案比較
+
+原則：沒有依據的資料一律標記「待確認」，不自行補造工程量、產能或開工日期。
+
+## 目錄
+
+```
+construction-schedule-tw/     技能本體
+├─ SKILL.md                   Agent 工作流程與規則
+├─ scripts/schedule.py        命令列工具（template／inventory／plan／track）
+├─ references/                各步驟作業指引
+└─ examples/                  跨河橋梁 120 m 示範成果
+dist/construction-schedule-tw.skill   打包好的技能檔
+```
+
+## 安裝
+
+- **Claude 網頁版或 App**：到「設定 → 功能 → 技能」，上傳 `dist/construction-schedule-tw.skill`
+- **Claude Code**：把 `construction-schedule-tw/` 複製到 `~/.claude/skills/`
+
+## 直接使用命令列
+
+需要 Python 3.9 以上，以及 `openpyxl`（`pip install openpyxl`）。
+
+```bash
+cd construction-schedule-tw/scripts
+python3 schedule.py template 範本.xlsx
+python3 schedule.py plan 範本.xlsx --start 2027-01-04 --workdays 1-6 --contract-days 110 \
+        --project "跨河橋梁新建工程（120m）" --out 輸出
+python3 schedule.py track 輸出/基準計畫.json 範本.xlsx --date 2027-02-18 --out 輸出
+```
+
+## 示範案例：跨河橋梁 120 m
+
+| 項目 | 內容 |
+|---|---|
+| 結構 | 3 跨 × 40 m 預力 I 型梁，2 座橋台、2 座河中橋墩，全套管基樁 36 支 |
+| 規模 | 13 項任務、5 個工作包 |
+| 排程 | 總工期 103 個工作日（合約 110 日）<br>關鍵線路：A→B→C→D→E→G→H→J→K→L→M |
+| 追蹤 | 第 40 個工作日時，基樁進度落後 33 個百分點，預測總工期延長為 108 日<br>增派班組可縮回 104 日 |
+
+示範數值僅供操作練習，實際專案請依契約與設計文件填寫。
