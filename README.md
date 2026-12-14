@@ -22,6 +22,25 @@
 
 原則：沒有依據的資料一律標記「待確認」，不自行補造工程量、產能或開工日期。
 
+## Agent 首頁
+
+**https://cschangtw.github.io/AEC-Schedule/** （不需登入）
+
+首頁介紹 Agent 的功能、六步流程、進階分析與部署平台，並提供下列入口：
+
+| 入口 | 網址 |
+|---|---|
+| 進度模擬器 | https://cschangtw.github.io/AEC-Schedule/simulator/ |
+| 示範報告 | https://cschangtw.github.io/AEC-Schedule/reports/ |
+| 設計、部署及操作手冊 | https://cschangtw.github.io/AEC-Schedule/manual.html |
+| 技能包與各平台知識包下載 | 首頁「部署到你慣用的 AI 助理」表格 |
+
+![Agent 首頁（桌機）](docs/screenshots/17_Agent首頁.png)
+
+<img src="docs/screenshots/18_Agent首頁_手機.png" alt="Agent 首頁（手機）" width="260">
+
+首頁原始檔在 `platforms/web/home.html`，網站由 `platforms/web/build_site.sh` 組出、GitHub Actions 自動發布。
+
 ## 使用手冊
 
 《工程進度管理系統 Agent 設計、部署及操作手冊》：`docs/工程進度管理系統Agent手冊.html`（單一 HTML 檔，圖片內嵌，可離線開啟），線上版 https://cschangtw.github.io/AEC-Schedule/manual.html 。手冊原稿在 `docs/manual/`，修改後執行 `python3 docs/manual/build.py` 重新產生。
@@ -40,7 +59,7 @@
 
 ## 線上執行模擬
 
-Agent 首頁（不需登入）：https://cschangtw.github.io/AEC-Schedule/ 。模擬器在 https://cschangtw.github.io/AEC-Schedule/simulator/ ，示範報告在 https://cschangtw.github.io/AEC-Schedule/reports/ ，手冊在 https://cschangtw.github.io/AEC-Schedule/manual.html ；技能包與各平台知識包可在首頁直接下載
+線上模擬器（不需登入）：https://cschangtw.github.io/AEC-Schedule/simulator/ 。其他入口見上方「Agent 首頁」。
 
 在 Claude.ai 上開啟「跨河橋梁進度模擬」：https://claude.ai/artifact/3v4CaLXsW9EhU3R2W6QJbR
 （目前為擁有者私人頁面，可在頁面右上角的分享選單開放給他人）
