@@ -46,7 +46,7 @@ def milestones(tasks: list[Task], cal) -> list[dict]:
         date = cal.finish_date(t)
         row = {"作業ID": t.id, "里程碑": t.name, "累計工期": at, "預計日期": date,
                "目標日期": t.target, "目標工作日": None, "餘裕": None, "狀態": "—",
-               "要徑": driving_path(tasks, t.id), "總時差": t.tf}
+               "要徑": driving_path(tasks, t.id), "總浮時": t.tf}
         if t.target:
             tgt = cal.index_of(t.target)  # 目標日（含）當天結束時的已過工作日數
             row["目標工作日"] = tgt
@@ -144,7 +144,7 @@ def resources(tasks: list[Task], total: int, caps: dict) -> dict:
         for t in lv:
             sh = t.es - by[t.id].es
             if sh:
-                moved.append({"作業": by[t.id], "延後": sh, "在時差內": sh <= by[t.id].tf})
+                moved.append({"作業": by[t.id], "延後": sh, "在浮時內": sh <= by[t.id].tf})
         out["leveled"] = {"tasks": lv, "total": ltotal, "moved": moved,
                           "profile": resource_profile(lv, max(ltotal, total))}
     return out

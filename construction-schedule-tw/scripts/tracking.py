@@ -178,18 +178,18 @@ def analyze(base: list[Task], cal: WorkCalendar, total0: int, prog: dict, status
         elif dev is None and slip > t.tf:
             level, why = "中", f"受前序延誤影響，預計延後 {slip} 天開工／完工（TF={t.tf}）"
         elif dev is None and slip > 0:
-            level, why = "低", f"受前序影響延後 {slip} 天，仍在總時差內"
+            level, why = "低", f"受前序影響延後 {slip} 天，仍在總浮時內"
         elif dev is None:
             level, why = "—", "尚未到計畫開工時間"
         elif affects_total or (dev * 100 <= -alert and t.tf == 0):
             level, why = "高", "要徑作業延誤，影響總工期" if affects_total else f"要徑作業偏差超過 {alert:g} 個百分點"
         elif dev * 100 <= -warn or slip > 0:
             if slip > t.tf * 0.5 and t.tf > 0:
-                level, why = "中", f"預計延後 {slip} 天，已消耗超過一半總時差（TF={t.tf}）"
+                level, why = "中", f"預計延後 {slip} 天，已消耗超過一半總浮時（TF={t.tf}）"
             elif dev * 100 <= -warn:
                 level, why = "中", f"進度偏差 {dev * 100:.0f} 個百分點，可能造成後續工序延遲"
             else:
-                level, why = "低", f"預計延後 {slip} 天，仍在總時差 {t.tf} 天內"
+                level, why = "低", f"預計延後 {slip} 天，仍在總浮時 {t.tf} 天內"
         else:
             level, why = "低", "按計畫進行，無明顯風險"
         rows.append({
@@ -332,7 +332,7 @@ def write_tracking(outdir: Path, base, cal, total0, meta, prog, status, s, fc_ta
         rem_html = (f"<p>針對 <b>{html.escape(rem['task'].id)} {html.escape(rem['task'].name)}</b>："
                     f"依實際日進度推估剩餘 {rem['remaining']} 天；要回到基準完成日，需在 {rem['target']} 天內完成。</p>"
                     f"<table><tr><th>方案</th><th>調整措施</th><th>資源投入</th><th class='num'>預計總工期</th><th>優缺點</th></tr>{opts}</table>"
-                    "<p class='note'>糾偏方案為試算結果，須結合現場資源、邏輯關係與安全風險由工程師確認後才可更新計畫。</p>")
+                    "<p class='note'>糾偏方案為試算結果，須結合現場資源、從屬關係與安全風險由工程師確認後才可更新計畫。</p>")
     else:
         rem_html = "<p>目前沒有需要糾偏的延誤作業。</p>"
     hi = sum(r["level"] == "高" for r in rows)

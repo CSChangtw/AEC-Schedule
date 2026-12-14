@@ -6,12 +6,12 @@ import html
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-from core import PENDING, REL_ZH, Task, WorkCalendar, critical_chains
+from core import PENDING, REL_ZH, Task, WorkCalendar, critical_chains, parallel_groups, parallel_map
 
 ACCENT = "C8553D"      # 要徑作業
 ACCENT_SOFT = "F6D5CB"
 NORMAL = "7B8FA6"      # 非要徑作業
-FLOAT = "E3E8EE"       # 時差
+FLOAT = "E3E8EE"       # 浮時
 HEAD = "FBEDE7"
 
 
@@ -102,21 +102,22 @@ def write_plan_xlsx(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
     if sched:
         # 4. 進度計算表（CPM）
         ws = wb.create_sheet("要徑計算")
-        hdr = ["作業ID", "作業名稱", "工期", "先行作業", "ES", "EF", "LS", "LF", "TF總時差",
-               "FF自由時差", "開始日期", "完成日期", "要徑作業"]
+        hdr = ["作業ID", "作業名稱", "工期", "先行作業", "ES", "EF", "LS", "LF", "TF總浮時",
+               "FF自由浮時", "開始日期", "完成日期", "要徑作業", "平行作業"]
+        par = parallel_map(tasks)
         rows = []
         for t in sorted(tasks, key=lambda x: (x.es, x.ef)):
             rows.append([t.id, t.name, t.duration, ",".join(l.label() for l in t.preds) or "—",
                          t.es + 1 if t.duration else t.es, t.ef, t.ls + 1 if t.duration else t.ls, t.lf,
                          t.tf, t.ff, cal.start_date(t).isoformat(), cal.finish_date(t).isoformat(),
-                         "是" if t.critical else "否"])
-        table(ws, hdr, rows, [8, 18, 6, 14, 6, 6, 6, 6, 9, 10, 12, 12, 9])
+                         "是" if t.critical else "否", "、".join(par.get(t.id, [])) or "—"])
+        table(ws, hdr, rows, [8, 18, 6, 14, 6, 6, 6, 6, 9, 10, 12, 12, 9, 12])
         for i, t in enumerate(sorted(tasks, key=lambda x: (x.es, x.ef)), 2):
             if t.critical:
                 for j in range(1, len(hdr) + 1):
                     ws.cell(i, j).fill = PatternFill("solid", fgColor="FCE9E3")
         n = len(rows) + 3
-        ws.cell(n, 1, "說明：ES/EF/LS/LF 為第幾個工作日（ES、LS 為開始當日，EF、LF 為完成當日）；TF=0 為要徑作業。").font = Font(italic=True, color="888888")
+        ws.cell(n, 1, "說明：ES/EF/LS/LF 為第幾個工作日（ES、LS 為開始當日，EF、LF 為完成當日）；TF=0 為要徑作業；同時開始、同時結束的作業為平行作業。").font = Font(italic=True, color="888888")
 
         # 5. 甘特圖
         ws = wb.create_sheet("甘特圖")
@@ -160,7 +161,7 @@ def write_plan_xlsx(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
                     c.alignment = center
         ws.freeze_panes = "D3"
         r = len(ordered) + 4
-        ws.cell(r, 2, "圖例：紅色＝要徑作業、灰藍＝非要徑作業、淺灰＝總時差、◆＝里程碑").font = Font(italic=True, color="888888")
+        ws.cell(r, 2, "圖例：紅色＝要徑作業、灰藍＝非要徑作業、淺灰＝總浮時、◆＝里程碑").font = Font(italic=True, color="888888")
 
         # 6. Project 匯入表
         ws = wb.create_sheet("Project匯入表")
@@ -178,9 +179,9 @@ def write_plan_xlsx(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
             rows.append([rowno[t.id], t.name, f"{t.duration}d" if t.duration else "0d",
                          cal.start_date(t).isoformat(), cal.finish_date(t).isoformat(),
                          ",".join(preds), t.wbs or t.id, t.id])
-        table(ws, ["識別碼", "名稱", "工期", "開始時間", "完成時間", "前置作業", "WBS", "文字1(原作業ID)"],
+        table(ws, ["識別碼", "名稱", "工期", "開始時間", "完成時間", "先行作業", "WBS", "文字1(原作業ID)"],
               rows, [8, 20, 8, 12, 12, 16, 10, 14])
-        ws.cell(len(rows) + 3, 1, "前置作業欄採 Project 語法（列號＋關係＋搭接，如 3SS+2d）。中文版 Project 若無法辨識，請改用同資料夾的 .xml 檔直接開啟。").font = Font(italic=True, color="888888")
+        ws.cell(len(rows) + 3, 1, "先行作業欄採 Project 語法（列號＋關係＋搭接，如 3SS+2d）。中文版 Project 若無法辨識，請改用同資料夾的 .xml 檔直接開啟。").font = Font(italic=True, color="888888")
 
     if sched and adv:
         from exporters_adv import add_xlsx_sheets
@@ -503,6 +504,11 @@ def write_plan_html(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
                if aoa_html else '<button type="button" role="tab" disabled title="無法轉換箭線圖">箭線圖(AOA／ADM)</button>')
     chains = critical_chains(tasks)
     pkgs = len({t.package for t in tasks if t.package})
+    par = parallel_map(tasks)
+    groups = parallel_groups(tasks)
+    par_note = ("平行作業（同時開始、同時結束）：" + "；".join(
+        "、".join(f"{x.id} {x.name}" for x in g) + f"（第 {g[0].es + 1}–{g[0].ef} 工作日）" for g in groups)
+        if groups else "本計畫沒有平行作業（同時開始、同時結束的作業）。")
     rows = []
     for t in sorted(tasks, key=lambda x: (x.es, x.ef)):
         rows.append(
@@ -512,7 +518,7 @@ def write_plan_html(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
             f'<td class="num">{t.ls + 1 if t.duration else t.ls}</td><td class="num">{t.lf}</td>'
             f'<td class="num">{t.tf}</td><td class="num">{t.ff}</td>'
             f'<td>{cal.start_date(t).isoformat()}</td><td>{cal.finish_date(t).isoformat()}</td>'
-            f'<td>{CRIT_TAG if t.critical else ""}</td></tr>')
+            f'<td>{CRIT_TAG if t.critical else ""}</td><td>{html.escape("、".join(par.get(t.id, [])))}</td></tr>')
     dur_rows = "".join(
         f"<tr><td>{html.escape(t.id)}</td><td>{html.escape(t.name)}</td><td>{html.escape(t.duration_basis)}</td>"
         f"<td>{html.escape(t.source or PENDING)}</td></tr>" for t in tasks)
@@ -534,19 +540,19 @@ def write_plan_html(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
 <div class="card wide"><b>{html.escape('；'.join('-'.join(c) for c in chains))}</b><span>要徑</span></div>
 {adv_cards}</div>
 <h2>甘特圖</h2><div class="panel">{gantt_svg(tasks, cal, total)}
-<div class="legend"><span><i style="background:#c8553d"></i>要徑作業</span><span><i style="background:#7b8fa6"></i>非要徑作業</span><span><i style="background:#d6dde5"></i>總時差</span><span>◆ 里程碑</span></div></div>
+<div class="legend"><span><i style="background:#c8553d"></i>要徑作業</span><span><i style="background:#7b8fa6"></i>非要徑作業</span><span><i style="background:#d6dde5"></i>總浮時</span><span>◆ 里程碑</span></div></div>
 <h2>施工網路圖</h2>
 <div class="seg" role="tablist" aria-label="網路圖表示法">
 <button type="button" role="tab" data-net="aon" {sel("aon")}>節點圖(AON／PDM)</button>{aoa_btn}
 </div>
 <div class="panel net" id="net-aon"{hid("aon")}><p class="net-t">節點圖(AON／PDM)</p>{network_svg(tasks)}
-<p class="note">節點內：ES 最早開始、EF 最早完成、LS 最遲開始、LF 最遲完成、TF 總時差（工作日）。紅色粗線為要徑；連線標註非 FS 關係與搭接天數（{rel_note}）。</p></div>
+<p class="note">節點內：ES 最早開始、EF 最早完成、LS 最遲開始、LF 最遲完成、TF 總浮時（工作日）。紅色粗線為要徑；連線標註非 FS 關係與搭接天數（{rel_note}）。</p></div>
 <div class="panel net" id="net-aoa"{hid("aoa")}><p class="net-t">箭線圖(AOA／ADM)，時標</p>{aoa_html}</div>
 <script>document.querySelectorAll('[data-net]').forEach(b=>b.addEventListener('click',()=>{{
 document.querySelectorAll('[data-net]').forEach(x=>x.setAttribute('aria-selected',x===b));
 document.querySelectorAll('.net').forEach(p=>p.hidden=p.id!=='net-'+b.dataset.net)}}))</script>
 {adv_html}
-<h2>要徑計算表</h2><div class="panel"><table><tr><th>ID</th><th>施工作業</th><th class="num">工期</th><th>先行</th><th class="num">ES</th><th class="num">EF</th><th class="num">LS</th><th class="num">LF</th><th class="num">TF</th><th class="num">FF</th><th>開始</th><th>完成</th><th></th></tr>{''.join(rows)}</table></div>
+<h2>要徑計算表</h2><div class="panel"><table><tr><th>ID</th><th>施工作業</th><th class="num">工期</th><th>先行</th><th class="num">ES</th><th class="num">EF</th><th class="num">LS</th><th class="num">LF</th><th class="num">TF</th><th class="num">FF</th><th>開始</th><th>完成</th><th></th><th>平行</th></tr>{''.join(rows)}</table><p class="note">{html.escape(par_note)}</p></div>
 <h2>工期計算依據（{html.escape(meta.get('method_zh', '單時估計'))}）</h2><div class="panel"><table><tr><th>ID</th><th>作業</th><th>計算式</th><th>資料來源</th></tr>{dur_rows}</table></div>
 <h2>待確認與複核事項</h2><div class="panel"><table><tr><th>作業</th><th>欄位</th><th>問題</th><th>等級</th></tr>{iss}</table>
 <p class="note">沒有明確依據的資料一律標記「待確認」，不自行補造工程量、產能或開工日期。</p></div>

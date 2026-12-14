@@ -107,20 +107,20 @@ def add_xlsx_sheets(wb, table, tasks: list[Task], cal: WorkCalendar, total: int,
     a = adv.get("aoa")
     if a:
         ws = wb.create_sheet("AOA事件表")
-        table(ws, ["事件編號", "最早時間 ET", "最遲時間 LT", "事件時差", "要徑事件", "說明"],
-              [[r["事件"], r["ET 最早時間"], r["LT 最遲時間"], r["事件時差"], "是" if r["事件時差"] <= 1e-9 else "", r["說明"]]
+        table(ws, ["事件編號", "最早時間 ET", "最遲時間 LT", "事件浮時", "要徑事件", "說明"],
+              [[r["事件"], r["ET 最早時間"], r["LT 最遲時間"], r["事件浮時"], "是" if r["事件浮時"] <= 1e-9 else "", r["說明"]]
                for r in a.event_rows()], [10, 12, 12, 8, 10, 40])
         ws = wb.create_sheet("AOA作業表")
-        table(ws, ["箭線(i,j)", "類型", "作業／關係", "工期／計算長度", "總時差", "要徑"],
-              [[r["箭線"], r["類型"], r["作業／關係"], r["時間"], r["總時差"], r["要徑"]] for r in a.arc_rows()],
+        table(ws, ["箭線(i,j)", "類型", "作業／關係", "工期／計算長度", "總浮時", "要徑"],
+              [[r["箭線"], r["類型"], r["作業／關係"], r["時間"], r["總浮時"], r["要徑"]] for r in a.arc_rows()],
               [10, 10, 30, 8, 8, 8])
     ms = adv.get("milestones")
     if ms:
         ws = wb.create_sheet("里程碑")
-        table(ws, ["作業ID", "里程碑", "累計工期(工作日)", "預計日期", "目標日期", "目標工作日", "餘裕(天)", "狀態", "總時差", "里程碑要徑"],
+        table(ws, ["作業ID", "里程碑", "累計工期(工作日)", "預計日期", "目標日期", "目標工作日", "餘裕(天)", "狀態", "總浮時", "里程碑要徑"],
               [[m["作業ID"], m["里程碑"], m["累計工期"], m["預計日期"].isoformat(),
                 m["目標日期"].isoformat() if m["目標日期"] else "—", m["目標工作日"] if m["目標工作日"] is not None else "—",
-                m["餘裕"] if m["餘裕"] is not None else "—", m["狀態"], m["總時差"], "→".join(m["要徑"])] for m in ms],
+                m["餘裕"] if m["餘裕"] is not None else "—", m["狀態"], m["總浮時"], "→".join(m["要徑"])] for m in ms],
               [8, 22, 14, 12, 12, 12, 10, 12, 8, 40])
     r = adv.get("res")
     if r:
@@ -129,14 +129,14 @@ def add_xlsx_sheets(wb, table, tasks: list[Task], cal: WorkCalendar, total: int,
         for c in r["conflicts"]:
             for t in c["工項"]:
                 rows.append([c["資源"], f"第 {c['起']}–{c['迄']} 天", c["需求峰值"], c["可用"], t.id, t.name,
-                             t.resources[c["資源"]], t.tf, "可調度（在時差內移動）" if t.tf > 0 else "要徑，不宜移動",
+                             t.resources[c["資源"]], t.tf, "可調度（在浮時內移動）" if t.tf > 0 else "要徑，不宜移動",
                              f"第 {t.es + 1}–{t.ls + 1} 天開工" if t.tf > 0 else "—"])
-        table(ws, ["資源", "衝突期間", "需求峰值", "可用數量", "作業ID", "作業", "使用數量", "總時差", "調度建議", "可移動開工範圍"],
+        table(ws, ["資源", "衝突期間", "需求峰值", "可用數量", "作業ID", "作業", "使用數量", "總浮時", "調度建議", "可移動開工範圍"],
               rows or [["—", "—", "—", "—", "—", "沒有資源衝突", "—", "—", "—", "—"]],
               [14, 14, 10, 10, 8, 20, 10, 8, 22, 18])
         start = len(rows or [0]) + 4
         ws.cell(start - 1, 1, "各資源使用工項")
-        table(ws, ["資源", "可用數量", "作業ID", "作業", "使用數量", "ES", "LS", "總時差", "可調度"],
+        table(ws, ["資源", "可用數量", "作業ID", "作業", "使用數量", "ES", "LS", "總浮時", "可調度"],
               [[i["資源"], r["caps"].get(i["資源"], "待確認"), i["作業"].id, i["作業"].name, i["數量"],
                 i["作業"].es + 1, i["作業"].ls + 1, i["作業"].tf, "是" if i["可調度"] else "否（要徑）"] for i in r["items"]],
               None, start_row=start)
@@ -144,8 +144,8 @@ def add_xlsx_sheets(wb, table, tasks: list[Task], cal: WorkCalendar, total: int,
             lv = r["leveled"]
             s2 = start + len(r["items"]) + 3
             ws.cell(s2 - 1, 1, f"資源平衡結果：總工期 {total} → {lv['total']} 工作日")
-            table(ws, ["作業ID", "作業", "延後(天)", "在時差內"],
-                  [[m["作業"].id, m["作業"].name, m["延後"], "是" if m["在時差內"] else "否"] for m in lv["moved"]],
+            table(ws, ["作業ID", "作業", "延後(天)", "在浮時內"],
+                  [[m["作業"].id, m["作業"].name, m["延後"], "是" if m["在浮時內"] else "否"] for m in lv["moved"]],
                   None, start_row=s2)
         ws = wb.create_sheet("資源負荷")
         prof = r["profile"]
@@ -210,19 +210,20 @@ def html_sections(tasks: list[Task], cal: WorkCalendar, total: int, meta: dict, 
     a = adv.get("aoa")
     if a:
         ev = "".join(_tr([r["事件"], (f'{r["ET 最早時間"]:g}', "num"), (f'{r["LT 最遲時間"]:g}', "num"),
-                          (f'{r["事件時差"]:g}', "num"), E(r["說明"])], "crit" if r["事件時差"] <= 1e-9 else "")
+                          (f'{r["事件浮時"]:g}', "num"), E(r["說明"])], "crit" if r["事件浮時"] <= 1e-9 else "")
                      for r in a.event_rows())
-        arcs = "".join(_tr([E(r["箭線"]), r["類型"], E(r["作業／關係"]), (f'{r["時間"]:g}', "num"), (f'{r["總時差"]:g}', "num")],
+        arcs = "".join(_tr([E(r["箭線"]), r["類型"], E(r["作業／關係"]), (f'{r["時間"]:g}', "num"), (f'{r["總浮時"]:g}', "num")],
                            "crit" if r["要徑"] else "") for r in a.arc_rows())
         aoa_html = (
             f'{a.svg(cal)}'
             '<div class="legend"><span><i style="background:#c8553d"></i>要徑作業</span><span><i style="background:#7b8fa6"></i>非要徑作業</span>'
-            '<span><i style="background:repeating-linear-gradient(90deg,#555 0 4px,transparent 4px 7px)"></i>虛作業（只表示邏輯）</span>'
+            '<span><i style="background:repeating-linear-gradient(90deg,#555 0 4px,transparent 4px 7px)"></i>虛作業（作業時間 0，只表示從屬關係）</span>'
             '<span><i style="background:repeating-linear-gradient(90deg,#2a7f8f 0 4px,transparent 4px 7px)"></i>搭接／時距箭線</span><span>◇ 里程碑事件</span></div>'
-            '<p class="note">圓圈為事件（節點編號 i&lt;j），箭線為作業，水平位置按事件最早時間 ET 排列。節點上方為 ET／LT。'
+            '<p class="note">圓圈為事件（節點編號 i&lt;j），實箭線為作業，水平位置按事件最早時間 ET 排列。節點上方為 ET／LT。'
+            '虛作業：作業時間為 0、以虛箭線表示，只表示從屬關係；平行作業（同時開始、同時結束）以虛作業區隔，避免兩條作業箭線共用同一對事件。'
             'SS、FF、SF 與搭接天數以青色虛線（時距箭線）表示，FF 畫在兩作業完成事件之間、SF 由開始事件連到完成事件，計算長度見作業表。</p>'
-            f'<details><summary>事件表（{len(a.order)} 個）與作業表</summary><table>{_th(["事件", "#ET", "#LT", "#時差", "說明"])}{ev}</table>'
-            f'<br><table>{_th(["箭線 (i,j)", "類型", "作業／關係", "#工期／計算長度", "#總時差"])}{arcs}</table></details>')
+            f'<details><summary>事件表（{len(a.order)} 個）與作業表</summary><table>{_th(["事件", "#ET", "#LT", "#浮時", "說明"])}{ev}</table>'
+            f'<br><table>{_th(["箭線 (i,j)", "類型", "作業／關係", "#工期／計算長度", "#總浮時"])}{arcs}</table></details>')
     ms = adv.get("milestones")
     if ms:
         rows = ""
@@ -232,11 +233,11 @@ def html_sections(tasks: list[Task], cal: WorkCalendar, total: int, meta: dict, 
             rows += _tr([E(m["作業ID"]), E(m["里程碑"]), (m["累計工期"], "num"), m["預計日期"].isoformat(),
                          m["目標日期"].isoformat() if m["目標日期"] else "—",
                          (m["餘裕"] if m["餘裕"] is not None else "—", "num"), f"<span class='tag {tag}'>{E(st)}</span>",
-                         (m["總時差"], "num"), E(" → ".join(m["要徑"]))])
+                         (m["總浮時"], "num"), E(" → ".join(m["要徑"]))])
         out.append("<h2>里程碑工期與要徑</h2>" + TABLE.format(
-            _th(["ID", "里程碑", "#累計工期", "預計日期", "目標日期", "#餘裕", "狀態", "#總時差", "里程碑要徑（控制其日期的作業鏈）"]) + rows,
+            _th(["ID", "里程碑", "#累計工期", "預計日期", "目標日期", "#餘裕", "狀態", "#總浮時", "里程碑要徑（控制其日期的作業鏈）"]) + rows,
             '<p class="note">累計工期＝自開工至里程碑的工作日數；餘裕＝目標日的工作日序號 − 累計工期。里程碑要徑由里程碑往回追溯「時間被卡住」的先行作業，'
-            '縮短這條鏈上的作業才能讓里程碑提前；整體總時差可能因後續要徑而與餘裕不同。</p>'))
+            '縮短這條鏈上的作業才能讓里程碑提前；整體總浮時可能因後續要徑而與餘裕不同。</p>'))
         late = [m for m in ms if m["餘裕"] is not None and m["餘裕"] < 0]
         cards.append(f'<div class="card"><b>{len(ms)}</b><span>個里程碑{"（" + str(len(late)) + " 個落後）" if late else "（全部符合目標）" if any(m["目標日期"] for m in ms) else ""}</span></div>')
     subs = adv.get("subs")
@@ -268,7 +269,7 @@ def html_sections(tasks: list[Task], cal: WorkCalendar, total: int, meta: dict, 
         lv = ""
         if "leveled" in r:
             L = r["leveled"]
-            mv = "、".join(f"{E(m['作業'].id)} 延後 {m['延後']} 天（{'在時差內' if m['在時差內'] else '超出時差'}）" for m in L["moved"])
+            mv = "、".join(f"{E(m['作業'].id)} 延後 {m['延後']} 天（{'在浮時內' if m['在浮時內'] else '超出浮時'}）" for m in L["moved"])
             lv = (f'<p><b>資源平衡建議</b>：{mv or "不需移動"}；平衡後總工期 {L["total"]} 工作日'
                   f'（{"不影響總工期" if L["total"] == total else "延長 " + str(L["total"] - total) + " 天"}）。</p>')
             for i, n in enumerate(r["names"]):
@@ -279,7 +280,7 @@ def html_sections(tasks: list[Task], cal: WorkCalendar, total: int, meta: dict, 
             f'<div class="panel">{charts}<div class="legend"><span><i style="background:#c8553d"></i>超過可用數量</span><span>虛線：可用數量</span></div></div>'
             + (f'<div class="panel" style="margin-top:12px"><table>{_th(["資源", "衝突期間", "#需求峰值", "#可用", "使用工項（粗體為可調度）"])}{crow}</table>{lv}</div>'
                if crow else '<p class="note">各資源每日需求都在可用數量內，沒有衝突。</p>')
-            + f'<details class="panel" style="margin-top:12px"><summary>各資源使用工項（有時差者可在 ES–LS 之間調度）</summary><table>'
+            + f'<details class="panel" style="margin-top:12px"><summary>各資源使用工項（有浮時者可在 ES–LS 之間調度）</summary><table>'
               f'{_th(["資源", "ID", "作業", "#數量", "#ES", "#LS", "#TF", "調度"])}{items}</table></details>')
         if r["conflicts"]:
             cards.append(f'<div class="card"><b>{len(r["conflicts"])}</b><span>處資源衝突（{E("、".join(sorted({c["資源"] for c in r["conflicts"]})))}）</span></div>')

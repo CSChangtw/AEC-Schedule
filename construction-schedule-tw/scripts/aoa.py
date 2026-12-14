@@ -2,7 +2,7 @@
 
 由節點圖(AON)邏輯轉換：
 - 每項作業一條實箭線（開始事件 → 完成事件），長度＝工期。
-- FS 關係以虛作業（虛箭線、時距 0）連接；FS 有時距時以「時距箭線」表示。
+- 虛作業：作業時間為 0、以虛箭線表示，只表示從屬關係。FS 關係以虛作業連接；FS 有時距時以「時距箭線」表示。
 - SS／FF／SF 搭接關係以標註類型與時距的虛線箭線表示；計算時一律換算成
   對後續作業「開始事件」的約束，事件時間與 AON 的 CPM 結果完全一致。
 - 里程碑（工期 0）視為事件節點。
@@ -196,7 +196,7 @@ class AOA:
         rows = []
         for n in self.order:
             rows.append({"事件": self.no[n], "ET 最早時間": self.et[n], "LT 最遲時間": self.lt[n],
-                         "事件時差": self.lt[n] - self.et[n],
+                         "事件浮時": self.lt[n] - self.et[n],
                          "說明": "開工" if n == self.f("START") else "完工" if n == self.f("END")
                          else "里程碑 " + "、".join(self.node_ms[n]) if n in self.node_ms else ""})
         return rows
@@ -214,7 +214,7 @@ class AOA:
             else:
                 tf = self.lt[self.f(a.head)] - self.et[self.f(a.tail)] - a.length
             rows.append({"箭線": f"({i},{j})", "類型": kind[a.kind], "作業／關係": a.label or "—",
-                         "時間": a.length, "總時差": tf, "要徑": "是" if tf <= 1e-9 else ""})
+                         "時間": a.length, "總浮時": tf, "要徑": "是" if tf <= 1e-9 else ""})
         return rows
 
     def svg(self, cal=None) -> str:

@@ -167,7 +167,7 @@ CATEGORIES = {
 }
 HINT = {
     "工程量清單": "缺少工程量，無法計算工期",
-    "施工組織設計": "缺少施工順序與搭接依據，邏輯關係需人工確認",
+    "施工組織設計": "缺少施工順序與搭接依據，從屬關係需人工確認",
     "設計圖說": "無法核對工程量與作業面",
     "材料進場計畫": "無法判斷材料供應對開工時間的限制",
     "班組產能統計": "缺少產能依據，工期計算需「待確認」",
@@ -357,6 +357,11 @@ def cmd_plan(a):
         es = t.es + 1 if t.duration else t.es
         ls = t.ls + 1 if t.duration else t.ls
         print(f"{t.id:<3} {t.name[:10]:<12}{t.duration:>4}{es:>4}{t.ef:>4}{ls:>4}{t.lf:>4}{t.tf:>4}  {'是' if t.critical else '否'}")
+    from core import parallel_groups
+
+    groups = parallel_groups(tasks)
+    print("平行作業：" + ("；".join("、".join(x.id for x in g) + f"（第 {g[0].es + 1}–{g[0].ef} 工作日）" for g in groups)
+                          if groups else "無（沒有同時開始、同時結束的作業）"))
     if "aoa" in adv:
         print(f"\n箭線圖(AOA／ADM)：{len(adv['aoa'].order)} 個事件、{sum(1 for x in adv['aoa'].arcs if x.kind == 'act')} 條作業箭線、"
               f"{sum(1 for x in adv['aoa'].arcs if x.kind != 'act')} 條虛／時距／搭接箭線；總工期 {adv['aoa'].total:g}")
@@ -370,7 +375,7 @@ def cmd_plan(a):
             print(f"資源衝突：{c['資源']} 第 {c['起']}–{c['迄']} 天 需求 {c['需求峰值']:g} > 可用 {c['可用']:g}；工項 {names}")
         if "leveled" in r:
             lv = r["leveled"]
-            mv = "、".join(f"{m['作業'].id} 延後 {m['延後']} 天{'（在時差內）' if m['在時差內'] else '（超出時差）'}" for m in lv["moved"])
+            mv = "、".join(f"{m['作業'].id} 延後 {m['延後']} 天{'（在浮時內）' if m['在浮時內'] else '（超出浮時）'}" for m in lv["moved"])
             print(f"資源平衡後總工期 {lv['total']}：{mv}")
     c = adv.get("cost")
     if c:

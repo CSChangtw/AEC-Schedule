@@ -68,7 +68,7 @@ def architecture():
 
 def workflow():
     steps = [("1", "施工資料整理", "資料索引表\n缺失資訊清單"), ("2", "WBS 作業拆解", "作業ID\n工項類別"),
-             ("3", "工期計算", "工程量 ÷\n(產能 × 班組)"), ("4", "邏輯關係與要徑", "FS/SS/FF/SF\nES・EF・LS・LF・TF"),
+             ("3", "工期計算", "工程量 ÷\n(產能 × 班組)"), ("4", "從屬關係與要徑", "FS/SS/FF/SF\nES・EF・LS・LF・TF"),
              ("5", "甘特圖與網路圖", "Excel・XML\nHTML 報告"), ("6", "追蹤與糾偏", "預警分級\n三種方案")]
     b = label(30, 38, "六步作業流程：前一步沒完成，不進下一步", 18, INK, 700, "start")
     for i, (n, t, s) in enumerate(steps):

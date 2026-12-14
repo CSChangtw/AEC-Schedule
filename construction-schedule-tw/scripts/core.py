@@ -1,6 +1,6 @@
 """工程進度規劃助理：核心計算模組。
 
-負責：讀取作業表、解析先行關係、計算工期、CPM（ES/EF/LS/LF/TF/FF）、
+負責：讀取作業表、解析從屬關係、計算工期、CPM（ES/EF/LS/LF/TF/FF）、
 工作日曆換算。所有缺漏資料一律標記「待確認」，不自行補造。
 """
 from __future__ import annotations
@@ -426,7 +426,7 @@ def topo_order(tasks: list[Task]) -> list[Task]:
                 ready.sort(key=order_index.get)
     if len(out) != len(tasks):
         loop = [k for k, v in indeg.items() if v > 0]
-        raise ScheduleError("邏輯關係形成循環（閉環錯誤），涉及作業：" + "、".join(loop))
+        raise ScheduleError("從屬關係形成循環（閉環錯誤），涉及作業：" + "、".join(loop))
     return out
 
 
@@ -501,7 +501,7 @@ def cpm(tasks: list[Task], finish_override: int | None = None) -> int:
                 lf = min(lf, s.lf - l.lag + d)
         t.lf, t.ls = lf, lf - d
         t.tf = t.ls - t.es
-        # 自由時差
+        # 自由浮時
         ff = total - t.ef
         for s, l in succs[t.id]:
             if l.type == "FS":
@@ -514,6 +514,25 @@ def cpm(tasks: list[Task], finish_override: int | None = None) -> int:
                 ff = min(ff, s.ef - (t.es + l.lag))
         t.ff = max(0, ff)
     return total
+
+
+def parallel_groups(tasks: list[Task]) -> list[list[Task]]:
+    """平行作業：最早開始（ES）與最早完成（EF）都相同，即同時開始、同時結束的兩項以上作業。
+    工期 0 的里程碑不列入。"""
+    groups: dict[tuple[int, int], list[Task]] = {}
+    for t in tasks:
+        if t.duration:
+            groups.setdefault((t.es, t.ef), []).append(t)
+    return [g for _, g in sorted(groups.items()) if len(g) > 1]
+
+
+def parallel_map(tasks: list[Task]) -> dict[str, list[str]]:
+    """作業ID → 與其平行的其他作業ID。"""
+    out: dict[str, list[str]] = {}
+    for g in parallel_groups(tasks):
+        for t in g:
+            out[t.id] = [x.id for x in g if x is not t]
+    return out
 
 
 def critical_path(tasks: list[Task]) -> list[Task]:

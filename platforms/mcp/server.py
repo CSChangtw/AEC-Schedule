@@ -246,14 +246,14 @@ def read_result(path: str, max_chars: int = 20000) -> str:
 
 
 GUIDES = {
-    "資料準備": "資料準備.md", "WBS拆解": "WBS拆解.md", "邏輯關係": "邏輯關係.md",
+    "資料準備": "資料準備.md", "WBS拆解": "WBS拆解.md", "從屬關係": "從屬關係.md",
     "MSProject匯入": "MSProject匯入.md", "進度預警": "進度預警.md", "進階分析": "進階分析.md",
 }
 
 
 @mcp.tool()
 def read_guide(topic: str) -> str:
-    """查閱作業指引。topic 可為：資料準備、WBS拆解、邏輯關係、MSProject匯入、進度預警、進階分析、總覽。"""
+    """查閱作業指引。topic 可為：資料準備、WBS拆解、從屬關係、MSProject匯入、進度預警、進階分析、總覽。"""
     if topic in ("總覽", "SKILL", "overview"):
         return (SKILL / "SKILL.md").read_text(encoding="utf-8")
     f = GUIDES.get(topic)
