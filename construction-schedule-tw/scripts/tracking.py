@@ -53,7 +53,9 @@ def load_baseline(path: Path):
 # ---------------------------------------------------------------- 實際進度
 
 def load_progress(path, base: dict[str, Task], cal: WorkCalendar) -> dict[str, dict]:
-    """欄位：作業ID、實際完成量 或 完成百分比、實際開始日（選填）、實際完成日（選填）。"""
+    """欄位：作業ID、實際完成量 或 完成百分比、實際開始日（選填）、實際完成日（選填）。
+
+    完成百分比必須標「%」（文字 50%，或 Excel 百分比格式）；沒標 % 的數字視為完成量。"""
     out = {}
     for row in read_rows(path, sheet="實際進度"):
         tid = _norm(_get(row, "id"))
@@ -64,14 +66,27 @@ def load_progress(path, base: dict[str, Task], cal: WorkCalendar) -> dict[str, d
         if tid not in base:
             raise ScheduleError(f"實際進度表中的作業 {tid} 不在基準計畫內")
         t = base[tid]
-        done = _num(row.get("實際完成量"))
-        pct = _num(row.get("完成百分比"))
-        if pct is not None:
-            pct = pct / 100 if pct > 1 else pct
-        elif done is not None and t.qty:
+        # 只有標「%」的值才視為百分比；沒標 % 的數字一律視為完成量，避免「1」被誤判成 100%
+        done = pct = None
+        for col in ("完成百分比", "實際完成量"):
+            raw = _norm(row.get(col))
+            v = _num(raw)
+            if v is None:
+                continue
+            if "%" in raw or "％" in raw:
+                if pct is None:
+                    pct = v / 100
+            elif col == "完成百分比":
+                raise ScheduleError(
+                    f"作業 {tid} 的完成百分比「{raw}」沒有標 %，無法判斷是百分比還是完成量；"
+                    f"請寫成「{raw}%」，或改填在「實際完成量」欄")
+            else:
+                done = v
+        if pct is None and done is not None:
+            if not t.qty:
+                raise ScheduleError(
+                    f"作業 {tid} 沒有工程量，實際完成量「{_num_txt(done)}」無法換算；請改填完成百分比並標 %（例如 50%）")
             pct = done / t.qty
-        elif done is not None:
-            raise ScheduleError(f"作業 {tid} 沒有工程量，請改填「完成百分比」")
         if pct is None:
             continue  # 未回報，不推估
         a_start = _date_or_none(row.get("實際開始日"))  # 接受文字日期與 Excel 日期格式
@@ -84,6 +99,10 @@ def load_progress(path, base: dict[str, Task], cal: WorkCalendar) -> dict[str, d
             "note": _norm(row.get("備註")),
         }
     return out
+
+
+def _num_txt(v):
+    return f"{v:g}"
 
 
 def planned_pct(t: Task, s: int) -> float:

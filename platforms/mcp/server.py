@@ -190,7 +190,7 @@ def track_progress(
     """步驟 6 進度追蹤與糾偏：比對基準計畫（plan_schedule 產生的 基準計畫.json）與實際進度，
     產生高／中／低三級預警、預測總工期，並比較增加班組、延長作業時間、優化工序三種糾偏方案。
     實際進度二擇一：progress_path（.xlsx 的「實際進度」工作表或 .csv）或 progress_csv
-    （欄位：作業ID,實際完成量 或 完成百分比,實際開始日,實際完成日）。date 為狀態日 YYYY-MM-DD。"""
+    （欄位：作業ID,實際完成量 或 完成百分比,實際開始日,實際完成日；完成百分比必須標 %，如 50%，沒標 % 的數字視為完成量）。date 為狀態日 YYYY-MM-DD。"""
     base = _path(baseline)
     out = _new_out(out_dir, "進度追蹤")
     if progress_csv.strip():

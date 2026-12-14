@@ -143,7 +143,7 @@ textarea{width:100%;min-height:90px}
 <label class="f">中度預警門檻（百分點）<input id="warn" type="number" value="5" style="width:110px"></label>
 <label class="f">高度預警門檻（百分點）<input id="alert" type="number" value="15" style="width:110px"></label></div>
 <h2>實際進度回報</h2>
-<p class="note">有工程量的作業填實際完成量，沒有的填完成百分比。未回報的作業留空。</p>
+<p class="note">有工程量的作業填實際完成量（如 18），也可填百分比；<b>百分比一定要標 %</b>（如 50%），沒標 % 的數字一律視為完成量。沒有工程量的作業只能填百分比。未回報的作業留空。</p>
 <div class="scroll"><table id="pt"></table></div>
 </div>
 <div id="trk"></div>
@@ -196,7 +196,7 @@ tasks:[
 {id:'K',pkg:'附屬工程',name:'橋面瀝青鋪裝',unit:'m²',qty:'1560',rate:'800',crews:'1',dur:'',preds:'J, I',src:'工程數量表 第14項',sub:'附屬及驗收',res:'',cost:'300'},
 {id:'L',pkg:'驗收移交',name:'載重試驗及竣工驗收',unit:'',qty:'',rate:'',crews:'',dur:'5',preds:'K',src:'契約 第18條',sub:'附屬及驗收',res:'',cost:'150',cdur:'4',ccost:'170'},
 {id:'M',pkg:'驗收移交',name:'通車移交里程碑',unit:'',qty:'',rate:'',crews:'',dur:'0',preds:'L',src:'契約 第7條',sub:'附屬及驗收',target:'2027-05-11'}],
-prog:{A:{v:'100',start:'2027-01-04',fin:'2027-01-14'},B:{v:'100',start:'2027-01-15',fin:'2027-02-01'},C:{v:'18',start:'2027-02-02',fin:''},D:{v:'2',start:'2027-02-09',fin:''},F:{v:'13',start:'2027-01-15',fin:''}}};
+pv:2,prog:{A:{v:'100%',start:'2027-01-04',fin:'2027-01-14'},B:{v:'100%',start:'2027-01-15',fin:'2027-02-01'},C:{v:'18',start:'2027-02-02',fin:''},D:{v:'2',start:'2027-02-09',fin:''},F:{v:'13',start:'2027-01-15',fin:''}}};
 
 const KEY='aec-schedule-sim-v2';
 const $=id=>document.getElementById(id);
@@ -304,8 +304,13 @@ function chain(tasks){
 /* ---------- 追蹤 ---------- */
 const pp=(t,s)=>!t.dur?(s>=t.es?1:0):Math.max(0,Math.min(1,(s-t.es)/t.dur));
 function progress(base,cal){
-  const out={};for(const t of base){const r=S.prog[t.id];if(!r||String(r.v).trim()==='')continue;const v=num(r.v);if(v==null)continue;
-    let pct=t.qty?v/t.qty:(v>1?v/100:v);pct=Math.max(0,Math.min(1,pct));
+  // 只有標「%」才視為百分比；沒標 % 的數字一律視為完成量（避免「1」被誤判為 100%）
+  const out={};M.pIss=[];for(const t of base){const r=S.prog[t.id];const raw=r?String(r.v??'').trim():'';if(!raw)continue;const v=num(raw);
+    if(v==null){M.pIss.push({id:t.id,lv:'待確認',m:`實際完成「${raw}」不是數字，視為未回報`});continue}
+    let pct;if(/[%％]/.test(raw))pct=v/100;
+    else if(t.qty){pct=v/t.qty}
+    else{M.pIss.push({id:t.id,lv:'待確認',m:`沒有工程量，「${raw}」無法換算；完成百分比請標 %（例如 ${raw}%），暫視為未回報`});continue}
+    pct=Math.max(0,Math.min(1,pct));
     out[t.id]={pct,start:pd(r.start||''),fin:pd(r.fin||'')}}
   return out;
 }
@@ -414,7 +419,7 @@ function compute(){
     try{M.adv=advanced()}catch(e){M.adv=null;M.issues.push({id:'—',lv:'複核',m:'進階分析失敗：'+e.message})}
     if(S.contract&&M.total>+S.contract)M.issues.unshift({id:'—',lv:'複核',m:`總工期 ${M.total} 日超過合約 ${S.contract} 日`});
     const sd=pd(S.sdate);
-    if(sd){M.s=M.cal.idx(sd);M.prog=progress(tasks,M.cal);
+    M.pIss=[];if(sd){M.s=M.cal.idx(sd);M.prog=progress(tasks,M.cal);
       const a=analyze(tasks,M.total,M.cal,M.prog,M.s,+$('warn').value||5,+$('alert').value||15);M.fc=a.ts;M.ftotal=a.total;M.rows=a.rows;M.rem=remedies(tasks,M.cal,M.prog,M.s,a.rows)}
   }catch(e){M.err=e.message}
 }
@@ -763,15 +768,16 @@ function renderTracking(){
   const tasks=M.tasks||[];
   $('pt').innerHTML=`<thead><tr><th>作業</th><th class="r">工程量</th><th>實際完成量／％</th><th>實際開始</th><th>實際完成</th></tr></thead><tbody>`+tasks.map(t=>{const r=S.prog[t.id]||{};
     return`<tr><td><b>${esc(t.id)}</b> ${esc(t.name)}</td><td class="r">${t.qty!=null?esc(fmt(t.qty)+' '+t.unit):'—'}</td>
-    <td><input class="n" data-p="${esc(t.id)}" data-k="v" value="${esc(r.v??'')}" aria-label="${esc(t.id)} 實際完成" placeholder="${t.qty!=null?'數量':'%'}"></td>
+    <td><input class="n" data-p="${esc(t.id)}" data-k="v" value="${esc(r.v??'')}" aria-label="${esc(t.id)} 實際完成" placeholder="${t.qty!=null?'數量或 %':'例 50%'}"></td>
     <td><input type="date" data-p="${esc(t.id)}" data-k="start" value="${esc(r.start??'')}" aria-label="${esc(t.id)} 實際開始"></td>
     <td><input type="date" data-p="${esc(t.id)}" data-k="fin" value="${esc(r.fin??'')}" aria-label="${esc(t.id)} 實際完成"></td></tr>`}).join('')+'</tbody>';
+  const pi=M.pIss||[];const piH=pi.length?`<div class="card"><h2>進度回報待確認（${pi.length}）</h2><table class="stack"><thead><tr><th>作業</th><th>等級</th><th>說明</th></tr></thead><tbody>${pi.map(x=>`<tr><td>${esc(x.id)}</td><td><span class="tag ${tagCls[x.lv]}">${x.lv}</span></td><td>${esc(x.m)}</td></tr>`).join('')}</tbody></table></div>`:'';
   if(M.err||M.blocked||M.s==null){$('trk').innerHTML='<div class="card note">需先完成排程並設定狀態日。</div>';return}
   const order='高中低—';const rows=[...M.rows].sort((a,b)=>order.indexOf(a.lv)-order.indexOf(b.lv)||a.t.es-b.t.es);
   const W=Object.fromEntries(M.tasks.map(t=>[t.id,t.dur||0])),Wt=Object.values(W).reduce((a,b)=>a+b,0)||1;
   const planNow=M.tasks.reduce((a,t)=>a+W[t.id]*pp(t,M.s),0)/Wt,actNow=M.tasks.reduce((a,t)=>a+W[t.id]*(M.prog[t.id]?.pct||0),0)/Wt;
   const R=M.rem,mx=R?Math.max(M.total,M.ftotal,...R.opts.map(o=>o.tot)):1,best=R?Math.min(...R.opts.map(o=>o.tot)):0;
-  $('trk').innerHTML=`<div class="kpis" style="margin:0 0 16px"><div class="k"><span class="num">${Math.round(actNow*100)}%</span><span>實際累計（計畫 ${Math.round(planNow*100)}%，依工期加權）</span></div>
+  $('trk').innerHTML=piH+`<div class="kpis" style="margin:0 0 16px"><div class="k"><span class="num">${Math.round(actNow*100)}%</span><span>實際累計（計畫 ${Math.round(planNow*100)}%，依工期加權）</span></div>
   <div class="k hot"><span class="num">${M.total} → ${M.ftotal}</span><span>總工期：基準 → 預測（工作日）</span></div>
   <div class="k"><span class="num">${fd(M.cal.day(M.ftotal-1))}</span><span>預測完工日</span></div>
   <div class="k"><span class="num">${rows.filter(r=>r.lv==='高').length} / ${rows.filter(r=>r.lv==='中').length}</span><span>高 / 中 預警作業</span></div></div>
@@ -885,6 +891,10 @@ const route=()=>{const h=(location.hash||'#tasks').slice(1);const t=['tasks','sc
   document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!=='s-'+t);
   document.querySelectorAll('nav a').forEach(a=>a.dataset.t===t?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))};
 window.addEventListener('hashchange',route);route();
+// 舊版存檔：無工程量作業的純數字曾被當成百分比（>1 為 0–100，≤1 為比例），補上 % 以保留原意
+if(S.pv!==2){for(const id in S.prog||{}){const r=S.prog[id],raw=String(r.v??'').trim(),row=S.tasks.find(x=>String(x.id).trim()===id);
+  if(!raw||/[%％]/.test(raw)||!row||num(row.qty)!=null)continue;const v=num(raw);if(v==null)continue;r.v=`${+(v>1?v:v*100).toFixed(4)}%`}
+  S.pv=2;save()}
 all();
 }
 </script>

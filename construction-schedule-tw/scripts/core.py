@@ -146,6 +146,13 @@ def _num(v):
         return float(m.group(1)) if m else None
 
 
+def _pct_text(cell):
+    v = cell.value
+    if isinstance(v, (int, float)) and not isinstance(v, bool) and "%" in (cell.number_format or ""):
+        return f"{v * 100:g}%"
+    return v
+
+
 def read_rows(path: str | Path, sheet: str = "作業清單") -> list[dict]:
     path = Path(path)
     if path.suffix.lower() in (".xlsx", ".xlsm"):
@@ -155,7 +162,8 @@ def read_rows(path: str | Path, sheet: str = "作業清單") -> list[dict]:
         legacy = {"作業清單": "任務清單"}.get(sheet)  # 舊版範本的工作表名稱
         ws = (wb[sheet] if sheet in wb.sheetnames else wb[legacy] if legacy in wb.sheetnames
               else wb.worksheets[0])
-        rows = list(ws.iter_rows(values_only=True))
+        # Excel 以百分比格式顯示的數值（50% 存成 0.5）轉成「50%」文字，保留「有 % 才是百分比」的資訊
+        rows = [tuple(_pct_text(c) for c in r) for r in ws.iter_rows()]
         # 找標題列：含「作業ID」或「ID」的第一列
         hdr_idx = next(
             (i for i, r in enumerate(rows) if any(_norm(c) in COLUMNS["id"] for c in r)), None

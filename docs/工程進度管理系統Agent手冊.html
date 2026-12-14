@@ -380,7 +380,7 @@ footer{margin-top:70px;padding-top:16px;border-top:1px solid var(--line);font-si
 </table>
 
 <h3 id="pr-iter">2.4 迭代歷程</h3>
-<p>系統經過十五輪迭代。每一輪的起因、改了什麼、驗證結果如下（提交編號可在 GitHub 查詢）：</p>
+<p>系統經過十六輪迭代。每一輪的起因、改了什麼、驗證結果如下（提交編號可在 GitHub 查詢）：</p>
 <table>
 <tr><th>輪次</th><th>起因</th><th>設計內容</th><th>驗證與發現</th></tr>
 <tr><td>1 初版</td><td>依圖卡設計繁中版 Agent</td><td>六步流程、排程引擎、Excel／XML／HTML 輸出；示範為機電安裝 7 項作業</td><td>總工期 15 天、要徑 A-B-C-E-F-G；舊版 Python 的字串語法相容問題已修正</td></tr>
@@ -398,6 +398,7 @@ footer{margin-top:70px;padding-top:16px;border-top:1px solid var(--line);font-si
 <tr><td>13 Agent 首頁</td><td>使用者要求</td><td>網站根目錄改為 Agent 首頁（功能、六步流程、進階分析、部署平台與下載）；模擬器移到 <code>/simulator/</code></td><td>桌機與手機版面實測；所有連結與下載檔案可開啟</td></tr>
 <tr><td>14 全面檢查</td><td>使用者要求清查程式</td><td>逐檔審查排程引擎、模擬器與 MCP 伺服器，修正 14 項問題（含 ID 含「-」「.」的解析、資源需求超過可用量、追蹤遺失最早開始日與補班日、Excel 日期、負值檢查、Project XML 開始限制與補班日、MCP 參數與路徑防護）</td><td>以邊界案例逐項重現與驗證；橋梁示範所有數字不變</td></tr>
 <tr><td>15 模擬器開始限制</td><td>使用者要求模擬器也能填最早開始日</td><td>作業表新增「最早開始日」欄（選填，日期格式錯誤列為待確認）；要徑、進度預測、蒙地卡羅、箭線圖（虛線標示「限制開始」）與 Project XML 開始限制同步支援；CSV 匯入接受「最早開始日」欄</td><td>以小型案例驗證開工日、浮時、XML 限制與追蹤預測；橋梁示範數字不變</td></tr>
+<tr><td>16 百分比判讀</td><td>完成百分比填「1」會被當成 100%，使用者決定只有標 % 才算百分比</td><td>命令列與模擬器統一規則：有 % 才是百分比（含 Excel 百分比格式），沒標 % 一律視為完成量；百分比欄沒標 % 或無工程量作業填純數字時列為待確認；範本百分比欄預設 Excel 百分比格式；模擬器舊存檔自動補上 % 保留原意</td><td>以 1、1%、50%、Excel 百分比格式、無工程量等案例驗證；橋梁示範數字不變</td></tr>
 </table>
 
 <h3 id="pr-verify">2.5 驗證方法</h3>
@@ -497,7 +498,7 @@ footer{margin-top:70px;padding-top:16px;border-top:1px solid var(--line);font-si
 <tr><td>樂觀工期、最可能工期、悲觀工期</td><td>選填</td><td>三時與機率工時用</td></tr>
 <tr><td>目標日期</td><td>選填</td><td>里程碑或契約節點的目標日（YYYY-MM-DD）</td></tr>
 </table>
-<p>範本另有「資源」工作表（資源名稱、可用數量）與「實際進度」工作表（作業ID、實際完成量或完成百分比、實際開始日、實際完成日）。</p>
+<p>範本另有「資源」工作表（資源名稱、可用數量）與「實際進度」工作表（作業ID、實際完成量或完成百分比、實際開始日、實際完成日）。<b class="k">完成百分比必須標 %</b>（如 <code>50%</code>，或用 Excel 百分比格式）；沒標 % 的數字一律視為完成量，避免「1」被誤判為 100%。</p>
 
 <h3 id="ds-dur">3.6 工期計算</h3>
 <pre><code>工期（工作天）= 工程量 ÷（班組日產能 × 班組數量），無條件進位到整數</code></pre>
@@ -853,7 +854,7 @@ python3 schedule.py track 輸出/基準計畫.json 範本.xlsx --date 2027-02-18
 
 <h3 id="op-s6">5.5 步驟 6：進度追蹤與糾偏</h3>
 <ol class="steps">
-<li>在範本的「實際進度」工作表填：作業ID、實際完成量（或完成百分比）、實際開始日、實際完成日。</li>
+<li>在範本的「實際進度」工作表填：作業ID、實際完成量（或完成百分比）、實際開始日、實際完成日。<b class="k">百分比一定要標 %</b>：寫 <code>1</code> 會被當成完成量 1，寫 <code>1%</code> 才是 1%。百分比欄沒標 % 時，<code>track</code> 會停下並請你補上；模擬器則把該作業列為「待確認」。</li>
 <li>執行：<code>schedule.py track 輸出/基準計畫.json 進度.xlsx --date 2027-02-18 --out 輸出</code>。</li>
 <li>查看預警清單與糾偏方案比較，選定方案後經現場複核再更新計畫。</li>
 </ol>
@@ -891,7 +892,7 @@ python3 schedule.py plan 主計畫_合併.xlsx --start 2027-01-04 --workdays 1-6
 <tr><th>分頁</th><th>功能</th></tr>
 <tr><td>作業與工期</td><td>專案設定（開工日、每週工作日、合約工期、假日），編輯作業表，工期與要徑即時重算</td></tr>
 <tr><td>要徑・甘特圖・網路圖</td><td>甘特圖、節點圖／箭線圖切換、要徑計算表</td></tr>
-<tr><td>進度追蹤與糾偏</td><td>輸入實際進度，產生預警清單與三種糾偏方案</td></tr>
+<tr><td>進度追蹤與糾偏</td><td>輸入實際進度（完成量如 <code>18</code>，或標 % 的百分比如 <code>50%</code>），產生預警清單與三種糾偏方案</td></tr>
 <tr><td>進階分析</td><td>PERT／蒙地卡羅、里程碑、子計畫、共用資源、成本—工期</td></tr>
 <tr><td>匯入・匯出</td><td>貼上 CSV 匯入作業清單；複製 Project XML 與 CSV</td></tr>
 </table>
