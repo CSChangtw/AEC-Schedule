@@ -1,4 +1,4 @@
-name: 發布進度模擬器到 GitHub Pages
+name: 發布 Agent 網站到 GitHub Pages
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
       - simulator/**
       - construction-schedule-tw/examples/**
       - platforms/web/**
+      - dist/**
       - docs/工程進度管理系統Agent手冊.html
       - .github/workflows/pages.yml
   workflow_dispatch:

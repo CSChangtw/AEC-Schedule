@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工程進度管理系統 Agent｜工程進度規劃助理</title>
+<meta name="description" content="從施工資料到要徑、甘特圖、Project 檔與進度預警的繁體中文 AI Agent。可部署到 Claude、ChatGPT、Gemini、Copilot 與任何支援 MCP 的 AI 助理。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700;900&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#1c2430;--mute:#5b6472;--line:#ddd6c8;--paper:#fbfaf7;--card:#fff;--wash:#f3efe7;
+  --term:#1f4fd1;--key:#d9431e;--link:#7b2fbf;--code:#8a4b14;--codebg:#f7f1e8;--acc:#ea580c;
+  --sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  --serif:"Noto Serif TC","Songti TC","PMingLiU",serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,"Noto Sans TC",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.8 var(--sans);-webkit-text-size-adjust:100%}
+a{color:var(--link)}
+b.t{color:var(--term)}b.k{color:var(--key)}
+code{font-family:var(--mono);color:var(--code);background:var(--codebg);padding:.1em .35em;border-radius:4px;font-size:.92em;word-break:break-all}
+img{max-width:100%;height:auto;display:block}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+header.top{border-bottom:1px solid var(--line);background:var(--paper);position:sticky;top:0;z-index:5}
+header.top .wrap{display:flex;align-items:center;gap:24px;height:60px}
+.brand{font-weight:900;color:var(--ink);text-decoration:none;white-space:nowrap}
+.brand span{color:var(--acc)}
+header nav{display:flex;gap:20px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+header nav::-webkit-scrollbar{display:none}
+header nav a{color:var(--mute);text-decoration:none;font-size:15px;white-space:nowrap}
+header nav a:hover{color:var(--ink)}
+.hero{padding:64px 0 40px}
+.nw{display:inline-block}
+.hero .grid{display:grid;grid-template-columns:1.05fr 1fr;gap:48px;align-items:center}
+.eyebrow{font-size:14px;color:var(--acc);font-weight:700;letter-spacing:.08em}
+h1{font-family:var(--serif);font-weight:900;font-size:clamp(32px,4.4vw,50px);line-height:1.2;margin:8px 0 20px;text-wrap:balance}
+.lede{font-size:18px;color:var(--mute);margin:0 0 28px;max-width:34em}
+.btns{display:flex;flex-wrap:wrap;gap:12px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 22px;border-radius:10px;font-weight:700;text-decoration:none;border:1px solid var(--ink);color:var(--ink);background:var(--card)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn:hover{filter:brightness(.96)}
+.btn:focus-visible,a:focus-visible{outline:3px solid var(--term);outline-offset:2px}
+.shot{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card);box-shadow:0 1px 2px rgba(28,36,48,.06)}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:24px 0 0}
+.facts div{padding:20px 16px;border-left:1px solid var(--line)}
+.facts div:first-child{border-left:0}
+.facts strong{display:block;font-size:30px;font-weight:900;line-height:1.2;font-variant-numeric:tabular-nums}
+.facts span{font-size:14px;color:var(--mute)}
+section{padding:64px 0;border-top:1px solid var(--line)}
+section:first-of-type{border-top:0}
+h2{font-family:var(--serif);font-weight:900;font-size:clamp(26px,3.2vw,34px);line-height:1.3;margin:0 0 12px}
+.sub{color:var(--mute);margin:0 0 32px;max-width:44em}
+.steps{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:16px;counter-reset:s}
+.steps li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;counter-increment:s}
+.steps li::before{content:counter(s);display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fff;font-weight:700;font-size:14px;margin-bottom:10px}
+.steps h3,.adv h3{margin:0 0 6px;font-size:18px}
+.steps p,.adv p{margin:0;color:var(--mute);font-size:15px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:start}
+.adv{display:grid;grid-template-columns:1fr 1fr;gap:20px 28px}
+.adv div{border-top:3px solid var(--term);padding-top:12px}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+.principles{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.principles div{padding:4px 0 4px 16px;border-left:3px solid var(--key)}
+.principles h3{margin:0 0 4px;font-size:17px}
+.principles p{margin:0;color:var(--mute);font-size:15px}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:15px}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--wash);font-weight:700}
+tr:last-child td{border-bottom:0}
+.dl{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--paper);text-decoration:none;font-weight:700;font-size:14px;white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px;text-decoration:none;color:var(--ink)}
+.card:hover{border-color:var(--ink)}
+.card h3{margin:0 0 6px;font-size:18px}
+.card p{margin:0 0 10px;color:var(--mute);font-size:15px}
+.card .go{color:var(--link);font-weight:700;font-size:15px}
+pre{background:var(--codebg);color:var(--code);font:14px/1.7 var(--mono);padding:16px 18px;border-radius:10px;overflow-x:auto;margin:16px 0 0}
+.warn{margin-top:28px;padding:14px 18px;border-left:4px solid var(--key);background:#fff4ef;border-radius:0 8px 8px 0;font-size:15px}
+footer{border-top:1px solid var(--line);padding:32px 0 48px;color:var(--mute);font-size:14px}
+footer a{margin-right:16px}
+@media (max-width:900px){
+  .hero{padding:40px 0 24px}
+  .hero .grid,.split{grid-template-columns:1fr;gap:28px}
+  .steps,.cards,.principles{grid-template-columns:1fr 1fr}
+  .facts{grid-template-columns:1fr 1fr}
+  .facts div:nth-child(3){border-left:0}
+  .facts div:nth-child(n+3){border-top:1px solid var(--line)}
+}
+@media (max-width:600px){
+  .wrap{padding:0 18px}
+  header nav{display:none}
+  section{padding:44px 0}
+  .steps,.cards,.principles,.adv{grid-template-columns:1fr}
+  .btn{flex:1 1 100%;justify-content:center}
+  .facts strong{font-size:24px}
+  .tbl{overflow-x:auto}
+  .tbl table{min-width:560px}
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./">工程進度管理系統 <span>Agent</span></a>
+  <nav aria-label="頁內導覽">
+    <a href="#flow">六步流程</a><a href="#advanced">進階分析</a><a href="#deploy">部署平台</a><a href="#resources">資源</a>
+  </nav>
+</div></header>
+
+<main>
+<div class="hero"><div class="wrap">
+  <div class="grid">
+    <div>
+      <div class="eyebrow">工程進度規劃助理・繁體中文</div>
+      <h1><span class="nw">從施工資料到要徑</span><span class="nw">與甘特圖，</span><span class="nw">一次排好</span><span class="nw">進度計畫</span></h1>
+      <p class="lede">交給 Agent 工程量清單、施工計畫書與產能資料，它會拆解 WBS、計算工期與<b class="t">要徑</b>，產出 Excel、Microsoft Project 檔與報告；施工期間再比對實際進度，提出預警與糾偏方案。</p>
+      <div class="btns">
+        <a class="btn pri" href="simulator/">▶ 開啟進度模擬器</a>
+        <a class="btn" href="manual.html">閱讀操作手冊</a>
+      </div>
+    </div>
+    <figure class="shot"><img src="img/sim.webp" width="1400" height="744" alt="跨河橋梁進度模擬器：橋梁立面圖顯示第 62 工作日預力梁吊裝中，下方為總工期 103 日、預計完工 2027-05-03 與要徑"></figure>
+  </div>
+  <div class="facts" aria-label="跨河橋梁示範結果">
+    <div><strong>103 日</strong><span>示範總工期（120 m 跨河橋梁）</span></div>
+    <div><strong>14 項</strong><span>作業，含 2 個里程碑</span></div>
+    <div><strong>6 種</strong><span>部署方式，同一套排程引擎</span></div>
+    <div><strong>0 項</strong><span>自行補造的數據：缺資料一律「待確認」</span></div>
+  </div>
+</div></div>
+
+<section id="flow"><div class="wrap">
+  <h2>六步完成施工進度計畫</h2>
+  <p class="sub">每一步都有固定的輸入與產出。所有日期與浮時都由排程引擎計算，AI 不心算。</p>
+  <ol class="steps">
+    <li><h3>施工資料整理</h3><p>掃描契約、數量表、計畫書與圖說，產出資料索引表與缺失資訊清單。</p></li>
+    <li><h3>WBS 作業拆解</h3><p>依<b class="t">工項類別</b>拆成可排程的作業，每項標明工程量與資料來源。</p></li>
+    <li><h3>工期計算</h3><p>工期＝工程量 ÷（班組日產能 × 班組數量），無條件進位成整工作天。</p></li>
+    <li><h3>從屬關係與要徑</h3><p>FS／SS／FF／SF 與搭接，算出 ES、EF、LS、LF、總浮時與<b class="t">平行作業</b>。</p></li>
+    <li><h3>甘特圖與網路圖</h3><p>甘特圖、<b class="t">節點圖(AON／PDM)</b>與<b class="t">箭線圖(AOA／ADM)</b>，可匯出 Project XML。</p></li>
+    <li><h3>進度追蹤與糾偏</h3><p>計畫與實際比對，高中低三級預警，比較增班、延時、工序優化三種方案。</p></li>
+  </ol>
+</div></section>
+
+<section id="advanced"><div class="wrap">
+  <div class="split">
+    <div>
+      <h2>進階分析</h2>
+      <p class="sub">資料齊全時自動啟用；缺資料的分析列為待確認，不會猜。</p>
+      <div class="adv">
+        <div><h3>箭線圖</h3><p>由節點圖自動轉換，<b class="t">虛作業</b>以虛箭線表示，時標繪製事件 ET／LT。</p></div>
+        <div><h3>里程碑</h3><p>計算每個里程碑的日期、與目標的餘裕，以及控制它的作業鏈。</p></div>
+        <div><h3>主計畫／子計畫</h3><p>主計畫拆成子計畫，或多個子計畫合併為主計畫，介面作業自動帶入。</p></div>
+        <div><h3>共用資源調度</h3><p>找出吊車等機具超用的期間，列出有浮時、可挪開的作業。</p></div>
+        <div><h3>成本—工期</h3><p>依成本斜率逐日趕工，分別列出最低成本與最短工期的要徑。</p></div>
+        <div><h3>三種工期估計</h3><p>單時、三時（PERT）與機率工時（蒙地卡羅），算出合約內完工機率。</p></div>
+      </div>
+    </div>
+    <figure>
+      <div class="shot"><img src="img/aoa.webp" width="1400" height="901" loading="lazy" alt="箭線圖(AOA／ADM)：時標繪製的事件與作業箭線，橘色為要徑，虛線為虛作業與搭接"></div>
+      <figcaption>箭線圖(AOA／ADM)：橘色為要徑，虛線為虛作業與搭接關係。</figcaption>
+    </figure>
+  </div>
+</div></section>
+
+<section id="principles"><div class="wrap">
+  <h2>設計原則</h2>
+  <p class="sub">工程進度要能拿去開會、送審，所以 Agent 寧可停下來問，也不給沒有依據的數字。</p>
+  <div class="principles">
+    <div><h3><b class="k">沒有依據就不填</b></h3><p>缺開工日、工程量或產能時，標記「待確認」並拒絕排程，列出要補的資料。</p></div>
+    <div><h3><b class="k">計算交給程式</b></h3><p>要徑、浮時、趕工與機率分析由排程引擎計算，命令列、模擬器與 MCP 結果一致。</p></div>
+    <div><h3><b class="k">每個數字可追溯</b></h3><p>作業清單保留資料來源欄，報告附待確認清單，便於複核。</p></div>
+  </div>
+</div></section>
+
+<section id="deploy"><div class="wrap">
+  <h2>部署到你慣用的 AI 助理</h2>
+  <p class="sub">同一套指令與排程引擎，依平台能力提供完整或部分功能。逐步設定請見手冊第 4 章。</p>
+  <div class="tbl"><table>
+    <thead><tr><th>平台</th><th>做法</th><th>功能</th><th>下載</th></tr></thead>
+    <tbody>
+      <tr><td>Claude（網頁、App、Claude Code）</td><td>上傳技能包，或放到 <code>~/.claude/skills/</code></td><td>完整</td><td><a class="dl" href="downloads/construction-schedule-tw.skill" download>技能包</a></td></tr>
+      <tr><td>Claude Desktop、Cursor、VS Code、Gemini CLI、Codex</td><td>連接 <b class="t">MCP 伺服器</b> <code>platforms/mcp/server.py</code></td><td>完整</td><td><a class="dl" href="https://github.com/CSChangtw/AEC-Schedule/tree/main/platforms/mcp">設定說明</a></td></tr>
+      <tr><td>ChatGPT 自訂 GPT</td><td>貼上指令、上傳知識包，開啟程式碼直譯器</td><td>完整</td><td><a class="dl" href="downloads/chatgpt-pack.zip" download="AEC-Schedule_ChatGPT知識包.zip">知識包</a></td></tr>
+      <tr><td>Gemini Gem</td><td>貼上指令與知識包；輸出作業清單 CSV</td><td>部分，要徑由模擬器計算</td><td><a class="dl" href="downloads/gemini-pack.zip" download="AEC-Schedule_Gemini知識包.zip">知識包</a></td></tr>
+      <tr><td>Microsoft 365 Copilot</td><td>貼上指令與知識包；輸出作業清單 CSV</td><td>部分，要徑由模擬器計算</td><td><a class="dl" href="downloads/copilot-pack.zip" download="AEC-Schedule_Copilot知識包.zip">知識包</a></td></tr>
+      <tr><td>任何瀏覽器</td><td>線上進度模擬器，不需登入</td><td>模擬器功能</td><td><a class="dl" href="simulator/">開啟</a></td></tr>
+    </tbody>
+  </table></div>
+  <pre>python3 schedule.py plan 範本.xlsx --start 2027-01-04 --workdays 1-6 --out 輸出</pre>
+  <p style="color:var(--mute);font-size:14px;margin:8px 0 0">也可以直接用命令列排程，只需要 Python 3 與 openpyxl。</p>
+</div></section>
+
+<section id="resources"><div class="wrap">
+  <h2>試用與文件</h2>
+  <p class="sub">以一座 120 m、3 跨的跨河橋梁為示範，數值為操作練習用的假設資料。</p>
+  <div class="cards">
+    <a class="card" href="simulator/"><h3>進度模擬器</h3><p>拖動模擬日看橋梁逐步完成；改工程量、產能或從屬關係，要徑立即重算。</p><span class="go">開啟 →</span></a>
+    <a class="card" href="reports/"><h3>示範報告</h3><p>進度計畫、進度預警與機率工時三份報告，含甘特圖與網路圖切換。</p><span class="go">瀏覽 →</span></a>
+    <a class="card" href="manual.html"><h3>設計、部署及操作手冊</h3><p>設計過程、系統設計、各平台部署步驟、操作說明與疑難排解。</p><span class="go">閱讀 →</span></a>
+  </div>
+  <div class="split" style="margin-top:40px">
+    <figure><div class="shot"><img src="img/chat-plan.webp" width="1400" height="941" loading="lazy" alt="對話示意：Agent 回報總工期 103 天、要徑與甘特圖，並提供四個輸出檔"></div><figcaption>排程結果：總工期、要徑、甘特圖與輸出檔。</figcaption></figure>
+    <figure><div class="shot"><img src="img/chat-track.webp" width="1400" height="941" loading="lazy" alt="對話示意：2 月 18 日進度追蹤，基樁落後，預測總工期 108 天，並比較三種糾偏方案"></div><figcaption>進度追蹤：預警分級與三種糾偏方案比較。</figcaption></figure>
+  </div>
+  <div class="warn"><b class="k">注意</b>　示範案例的產能、班組數、成本與機具數量都是假設值，不是實際工程數據。實際專案請依契約與設計文件填寫，排程結果須經專業人員複核。</div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <a href="https://github.com/CSChangtw/AEC-Schedule">GitHub 原始碼</a><a href="manual.html">操作手冊</a><a href="simulator/">進度模擬器</a><a href="reports/">示範報告</a>
+  <p style="margin:12px 0 0">工程進度管理系統 Agent（工程進度規劃助理）・繁體中文</p>
+</div></footer>
+</body>
+</html>

@@ -9,7 +9,7 @@
 | ChatGPT 自訂 GPT | Code Interpreter 執行排程引擎 | 完整（檔案由 ChatGPT 提供下載） | `chatgpt/GPT指令.md`＋`dist/AEC-Schedule_ChatGPT知識包.zip` |
 | Gemini Gem | Gem 整理作業清單，貼到線上模擬器計算 | 資料整理＋模擬器 | `gemini/Gem指令.md`＋`dist/AEC-Schedule_Gemini知識包.zip` |
 | Microsoft 365 Copilot 代理程式 | 同 Gemini | 資料整理＋模擬器 | `copilot/Copilot指令.md`＋`dist/AEC-Schedule_Copilot知識包.zip` |
-| 任何瀏覽器（不需登入） | 線上進度模擬器 | 模擬器功能 | https://cschangtw.github.io/AEC-Schedule/ |
+| 任何瀏覽器（不需登入） | 線上進度模擬器 | 模擬器功能 | https://cschangtw.github.io/AEC-Schedule/simulator/ |
 | 其他 AI 助理 | 視平台能力 | — | `通用系統提示詞.md` |
 
 ## ChatGPT 自訂 GPT
@@ -40,11 +40,11 @@ Gem 無法執行排程引擎，所以它負責資料整理、WBS 拆解與工期
 
 ## 線上模擬器（網站託管）
 
-模擬器是單一 HTML 檔，不需要伺服器程式。`web/build_site.sh` 會組出 `_site/`：根目錄是模擬器，`/reports/` 是三份示範報告。
+模擬器是單一 HTML 檔，不需要伺服器程式。`web/build_site.sh` 會組出 `_site/`：根目錄是 Agent 首頁，`/simulator/` 是模擬器，`/reports/` 是三份示範報告，`/manual.html` 是手冊，`/downloads/` 放技能包與知識包。
 
 ### GitHub Pages（已設定自動發布）
-`.github/workflows/pages.yml` 會在 `main` 有變更時自動發布到 https://cschangtw.github.io/AEC-Schedule/ 。
-第一次使用要在 GitHub 開啟一次：repo「Settings → Pages → Build and deployment → Source」選「GitHub Actions」，再到「Actions」分頁重新執行「發布進度模擬器到 GitHub Pages」。
+`.github/workflows/pages.yml` 會在 `main` 有變更時自動發布到 https://cschangtw.github.io/AEC-Schedule/ ：首頁為 Agent 介紹，模擬器在 `simulator/`、示範報告在 `reports/`、手冊在 `manual.html`，技能包與知識包可在首頁下載。
+第一次使用要在 GitHub 開啟一次：repo「Settings → Pages → Build and deployment → Source」選「GitHub Actions」，再到「Actions」分頁重新執行「發布 Agent 網站到 GitHub Pages」。
 
 ### Netlify
 「Add new site → Import an existing project」選這個 repo，設定會自動讀取 `netlify.toml`，不用另外填。

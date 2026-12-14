@@ -34,13 +34,13 @@
 | Claude Desktop、Cursor、VS Code Copilot、Gemini CLI、Codex、ChatGPT 開發者模式 | 連接 MCP 伺服器 `platforms/mcp/server.py`，設定見 [platforms/mcp/README.md](platforms/mcp/README.md) |
 | ChatGPT 自訂 GPT | 指令 `platforms/chatgpt/GPT指令.md`＋知識包 `dist/AEC-Schedule_ChatGPT知識包.zip`，開啟 Code Interpreter |
 | Gemini Gem、Microsoft 365 Copilot | 指令 `platforms/gemini/`、`platforms/copilot/`；計算交給線上模擬器 |
-| 任何瀏覽器（不需登入） | 線上模擬器 https://cschangtw.github.io/AEC-Schedule/ （GitHub Pages；也可部署到 Netlify、Vercel 或公司內部伺服器） |
+| 任何瀏覽器（不需登入） | 線上模擬器 https://cschangtw.github.io/AEC-Schedule/simulator/ （GitHub Pages；也可部署到 Netlify、Vercel 或公司內部伺服器） |
 
 各平台的完整步驟與驗證狀態見 [platforms/README.md](platforms/README.md)。
 
 ## 線上執行模擬
 
-公開網址（不需登入）：https://cschangtw.github.io/AEC-Schedule/ ，示範報告在 https://cschangtw.github.io/AEC-Schedule/reports/
+Agent 首頁（不需登入）：https://cschangtw.github.io/AEC-Schedule/ 。模擬器在 https://cschangtw.github.io/AEC-Schedule/simulator/ ，示範報告在 https://cschangtw.github.io/AEC-Schedule/reports/ ，手冊在 https://cschangtw.github.io/AEC-Schedule/manual.html ；技能包與各平台知識包可在首頁直接下載
 
 在 Claude.ai 上開啟「跨河橋梁進度模擬」：https://claude.ai/artifact/3v4CaLXsW9EhU3R2W6QJbR
 （目前為擁有者私人頁面，可在頁面右上角的分享選單開放給他人）

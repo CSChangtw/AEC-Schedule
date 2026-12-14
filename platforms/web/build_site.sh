@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # 組出可直接託管的靜態網站到 _site/：
-#   /            跨河橋梁進度模擬器（simulator/index.html）
+#   /            Agent 首頁（platforms/web/home.html）
+#   /simulator/  跨河橋梁進度模擬器（simulator/index.html）
+#   /downloads/  技能包與各平台知識包（dist/）
 #   /reports/    示範報告（進度計畫、進度預警、機率工時）
 #   /manual.html 設計、部署及操作手冊
 # 用法：bash platforms/web/build_site.sh [輸出資料夾，預設 _site]
@@ -8,8 +10,14 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 OUT="${1:-_site}"
 EX=construction-schedule-tw/examples
-mkdir -p "$OUT/reports"
-cp simulator/index.html "$OUT/index.html"
+mkdir -p "$OUT/reports" "$OUT/simulator" "$OUT/img" "$OUT/downloads"
+cp platforms/web/home.html "$OUT/index.html"
+cp platforms/web/img/*.webp "$OUT/img/"
+cp simulator/index.html "$OUT/simulator/index.html"
+cp dist/construction-schedule-tw.skill "$OUT/downloads/"
+cp "dist/AEC-Schedule_ChatGPT知識包.zip" "$OUT/downloads/chatgpt-pack.zip"
+cp "dist/AEC-Schedule_Gemini知識包.zip" "$OUT/downloads/gemini-pack.zip"
+cp "dist/AEC-Schedule_Copilot知識包.zip" "$OUT/downloads/copilot-pack.zip"
 cp "$EX/進度計畫報告.html" "$OUT/reports/plan.html"
 cp "$EX/進度預警報告.html" "$OUT/reports/tracking.html"
 cp "$EX/機率工時/進度計畫報告.html" "$OUT/reports/probability.html"
@@ -27,7 +35,7 @@ a{color:#c2410c}li{margin:.4em 0}</style></head><body>
 <li><a href="tracking.html">進度預警報告</a>：2027-02-18 狀態日的偏差分析、預警分級與糾偏方案</li>
 <li><a href="probability.html">機率工時報告</a>：PERT 三時估計與蒙地卡羅工期分佈</li>
 </ul>
-<p><a href="../manual.html">設計、部署及操作手冊</a>　<a href="../">← 回到進度模擬器</a></p>
+<p><a href="../">← Agent 首頁</a>　<a href="../simulator/">進度模擬器</a>　<a href="../manual.html">設計、部署及操作手冊</a></p>
 </body></html>
 HTML
 echo "網站已輸出到 $OUT/"

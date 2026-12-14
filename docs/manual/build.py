@@ -111,7 +111,7 @@ def build() -> None:
     page = (HERE / "template.html").read_text(encoding="utf-8")
     page = (page.replace("{{TOC}}", "\n".join(toc)).replace("{{BODY}}", body)
             .replace("{{VERSION}}", VERSION).replace("{{DATE}}", DATE)
-            .replace("{{SITE}}", SITE).replace("{{REPO}}", REPO).replace("{{ARTIFACT}}", ARTIFACT))
+            .replace("{{SIM}}", SITE + "simulator/").replace("{{SITE}}", SITE).replace("{{REPO}}", REPO).replace("{{ARTIFACT}}", ARTIFACT))
     OUT.write_text(page, encoding="utf-8")
     print(f"{OUT}  {OUT.stat().st_size / 1024 / 1024:.2f} MB")
 

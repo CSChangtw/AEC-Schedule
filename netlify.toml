@@ -1,4 +1,4 @@
-# Netlify：匯入此 repo 後直接部署，網站根目錄即為進度模擬器
+# Netlify：匯入此 repo 後直接部署，網站根目錄為 Agent 首頁，模擬器在 /simulator/
 [build]
   command = "bash platforms/web/build_site.sh _site"
   publish = "_site"

@@ -34,7 +34,7 @@ CSV_SPEC = f"""## 作業清單 CSV 格式
 SIM_CALC = f"""## 計算方式
 你在這個平台無法執行排程引擎，所以不要自己心算 ES／EF／LS／LF／總浮時或總工期。改用以下方式：
 1. 由你完成步驟 1–4 的整理：資料索引、缺失清單、WBS 作業拆解、工期計算依據、先行作業，輸出成下方格式的作業清單 CSV。
-2. 請使用者開啟線上進度模擬器 {SITE} →「匯入・匯出」分頁 → 貼上 CSV →「取代目前作業清單」，再到「作業與工期」填開工日、每週工作日與假日。
+2. 請使用者開啟線上進度模擬器 {SITE}simulator/ →「匯入・匯出」分頁 → 貼上 CSV →「取代目前作業清單」，再到「作業與工期」填開工日、每週工作日與假日。
 3. 模擬器會算出要徑、甘特圖、節點圖／箭線圖、里程碑、資源衝突、成本—工期與三時／機率工期，也能輸入實際進度做預警與糾偏，並複製 Microsoft Project XML。
 4. 使用者把模擬器的結果（例如「要徑計算表 CSV」或預警清單）貼回來時，由你解讀、說明風險並提出建議。
 5. 若使用者堅持在對話中估算，簡單的單一路徑加總可以做，但必須標明「AI 推算，請以模擬器複核」。
@@ -69,7 +69,7 @@ def run(*args):
     "通用系統提示詞.md": f"""## 計算方式
 - 若已連上 aec-schedule MCP 伺服器：計算一律呼叫工具（get_template、inventory、plan_schedule、track_progress、split_plan、merge_plans、read_result、read_guide），不要心算。沒有檔案系統時，以 csv_text／progress_csv 參數直接傳入表格，再用 read_result 讀回結果。
 - 若可以執行 Python：取得 {SITE.replace('cschangtw.github.io/AEC-Schedule/', 'github.com/CSChangtw/AEC-Schedule')} 的 construction-schedule-tw/scripts/schedule.py（只需 openpyxl），以 `python3 schedule.py plan 作業清單.xlsx --start … --out 輸出` 等指令計算。
-- 兩者皆無：整理出作業清單 CSV，請使用者貼到線上進度模擬器 {SITE}「匯入・匯出」分頁計算。
+- 兩者皆無：整理出作業清單 CSV，請使用者貼到線上進度模擬器 {SITE}simulator/「匯入・匯出」分頁計算。
 
 {CSV_SPEC}""",
 }
