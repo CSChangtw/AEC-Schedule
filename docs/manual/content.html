@@ -171,7 +171,7 @@
 </table>
 
 <h3 id="pr-iter">迭代歷程</h3>
-<p>系統經過十七輪迭代。每一輪的起因、改了什麼、驗證結果如下（提交編號可在 GitHub 查詢）：</p>
+<p>系統經過十八輪迭代。每一輪的起因、改了什麼、驗證結果如下（提交編號可在 GitHub 查詢）：</p>
 <table>
 <tr><th>輪次</th><th>起因</th><th>設計內容</th><th>驗證與發現</th></tr>
 <tr><td>1 初版</td><td>依圖卡設計繁中版 Agent</td><td>六步流程、排程引擎、Excel／XML／HTML 輸出；示範為機電安裝 7 項作業</td><td>總工期 15 天、要徑 A-B-C-E-F-G；舊版 Python 的字串語法相容問題已修正</td></tr>
@@ -191,6 +191,7 @@
 <tr><td>15 模擬器開始限制</td><td>使用者要求模擬器也能填最早開始日</td><td>作業表新增「最早開始日」欄（選填，日期格式錯誤列為待確認）；要徑、進度預測、蒙地卡羅、箭線圖（虛線標示「限制開始」）與 Project XML 開始限制同步支援；CSV 匯入接受「最早開始日」欄</td><td>以小型案例驗證開工日、浮時、XML 限制與追蹤預測；橋梁示範數字不變</td></tr>
 <tr><td>16 百分比判讀</td><td>完成百分比填「1」會被當成 100%，使用者決定只有標 % 才算百分比</td><td>命令列與模擬器統一規則：有 % 才是百分比（含 Excel 百分比格式），沒標 % 一律視為完成量；百分比欄沒標 % 或無工程量作業填純數字時列為待確認；範本百分比欄預設 Excel 百分比格式；模擬器舊存檔自動補上 % 保留原意</td><td>以 1、1%、50%、Excel 百分比格式、無工程量等案例驗證；橋梁示範數字不變</td></tr>
 <tr><td>17 開始限制示範</td><td>使用者要求示範資料的最早開始日實際影響排程（梁模晚 5 天進場）</td><td>命令列範本與模擬器的 F 最早開始日改為 2027-01-21，F 實際開工日同步調整；F 浮時 12→7 天，進度追蹤出現 F 中度預警</td><td>總工期、要徑、里程碑、成本、機率與糾偏數字不變；子計畫拆分合併後仍保留限制</td></tr>
+<tr><td>18 Project XML 驗證</td><td>使用者要求用 Microsoft Project 實際開啟測試；工作環境沒有 Project，改用綱要與 MPXJ 驗證</td><td>修正元素順序（CriticalSlackLimit、Manual、CalendarUID）；補上綱要必填的 CurrencyCode（TWD）、預設上下班時間，以及 Project 存檔都會寫的完成率、實際與剩餘工期；命令列與模擬器同步</td><td>綱要檢查通過；MPXJ 重算橋梁示範 22 列與邊界案例日期全數一致</td></tr>
 </table>
 
 <h3 id="pr-verify">驗證方法</h3>
@@ -202,8 +203,9 @@
 <tr><td>反例測試</td><td>缺工程量、循環依賴、作業ID 重複、沙箱外路徑、缺權杖</td><td>防呆機制</td></tr>
 <tr><td>瀏覽器實測</td><td>自動化瀏覽器截圖並檢查錯誤訊息、手機寬度是否超出畫面</td><td>報告、模擬器、手冊</td></tr>
 <tr><td>協定測試</td><td>用 MCP 官方用戶端呼叫全部工具（stdio 與 HTTP）</td><td>MCP 伺服器</td></tr>
+<tr><td>Project XML 三重檢查</td><td>①依最新版 MSPDI 綱要（MPXJ 由微軟綱要產生的元素順序）檢查元素名稱與順序；②以微軟 Project 2007 綱要 <code>mspdi_pj12.xsd</code> 驗證型別與必填欄位；③以 <b class="t">MPXJ</b> 讀檔，再用其仿 Project 排程規則的 <code>MicrosoftScheduler</code> 依從屬關係、時距、日曆與開始限制重算，逐一比對每項作業的開始與完成</td><td>Project XML（命令列與模擬器）</td></tr>
 </table>
-<div class="note"><b>驗證的邊界</b>Microsoft Project 與各 AI 平台的實機操作尚未測試，詳見 <a href="#ap-status">§</a>。</div>
+<div class="note"><b>驗證的邊界</b>Project XML 以綱要與 MPXJ 重算驗證，但尚未用 Microsoft Project 本身開啟；各 AI 平台的實機操作也尚未測試，詳見 <a href="#ap-status">§</a>。</div>
 </section>
 
 <!-- ======================================================== 第 2 章 -->
@@ -794,7 +796,7 @@ python3 schedule.py plan 主計畫_合併.xlsx --start 2027-01-04 --workdays 1-6
 <tr><td>線上模擬器（桌機與手機寬度）</td><td>已在瀏覽器實測，無錯誤；GitHub Pages 已發布</td></tr>
 <tr><td>MCP 伺服器（stdio 與 HTTP、權杖、沙箱）</td><td>已用 MCP 官方用戶端測試（SDK 1.30 與 2.3）</td></tr>
 <tr><td>ChatGPT 知識包</td><td>已在模擬的 <code>/mnt/data</code> 環境照 GPT 指令執行</td></tr>
-<tr><td>Microsoft Project XML</td><td><b class="k">只確認過格式正確</b>，尚未在 Project 中實際開啟</td></tr>
+<tr><td>Microsoft Project XML</td><td>已通過三重檢查：元素順序符合最新版 MSPDI 綱要、通過微軟 Project 2007 綱要驗證、以 MPXJ 的 Project 排程規則重算後<b>每項作業日期完全一致</b>（橋梁示範 22 列；另測國定假日、補班日、FS 負時距、SS、FF、SF 與開始限制）。<b class="k">尚未用 Microsoft Project 本身開啟</b>，請在 Project 開啟後核對總工期與要徑</td></tr>
 <tr><td>Claude Desktop、Cursor、VS Code、Gemini、Copilot、ChatGPT 實機設定</td><td><b class="k">未實機測試</b>，依各平台文件撰寫；平台改版時以官方說明為準</td></tr>
 </table>
 <div class="warn"><b>重要限制</b>示範案例的產能、班組數、成本、三時工期與機具數量都是<b class="k">為操作練習設定的假設值</b>，不是實際工程數據；示範沒有排除國定假日。實際專案請依契約與設計文件填寫，排程結果須經專業人員複核。</div>

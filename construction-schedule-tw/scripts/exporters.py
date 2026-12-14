@@ -236,11 +236,13 @@ def write_msp_xml(path: Path, tasks: list[Task], cal: WorkCalendar, meta: dict) 
     a(f"<Title>{escape(meta.get('project', '施工進度計畫'))}</Title>")
     a("<ScheduleFromStart>1</ScheduleFromStart>")
     a(f"<StartDate>{dtfmt(cal.start)}</StartDate>")
+    a("<CriticalSlackLimit>0</CriticalSlackLimit>")  # 元素順序須符合 MSPDI 綱要
+    a("<CurrencyDigits>0</CurrencyDigits><CurrencySymbol>NT$</CurrencySymbol><CurrencyCode>TWD</CurrencyCode>")  # CurrencyCode 為綱要必填
     a("<CalendarUID>1</CalendarUID>")
     a("<DefaultStartTime>08:00:00</DefaultStartTime><DefaultFinishTime>17:00:00</DefaultFinishTime>")
     a(f"<MinutesPerDay>480</MinutesPerDay><MinutesPerWeek>{minutes_week}</MinutesPerWeek>")
     a("<DaysPerMonth>20</DaysPerMonth><DurationFormat>7</DurationFormat><WorkFormat>2</WorkFormat>")
-    a("<NewTasksAreManual>0</NewTasksAreManual><CriticalSlackLimit>0</CriticalSlackLimit>")
+    a("<NewTasksAreManual>0</NewTasksAreManual>")
     # 日曆
     a("<Calendars><Calendar><UID>1</UID><Name>工程日曆</Name><IsBaseCalendar>1</IsBaseCalendar>"
       "<BaseCalendarUID>-1</BaseCalendarUID><WeekDays>")
@@ -271,15 +273,17 @@ def write_msp_xml(path: Path, tasks: list[Task], cal: WorkCalendar, meta: dict) 
                  links=(), notes="", wbs="", snet=None):
         nonlocal seq
         seq += 1
-        x = [f"<Task><UID>{uid_}</UID><ID>{seq}</ID><Name>{escape(name)}</Name><Type>1</Type>"
+        x = [f"<Task><UID>{uid_}</UID><ID>{seq}</ID><Name>{escape(name)}</Name><Manual>0</Manual><Type>1</Type>"
              f"<IsNull>0</IsNull><WBS>{escape(wbs)}</WBS><OutlineNumber>{outline}</OutlineNumber>"
              f"<OutlineLevel>{level}</OutlineLevel><Start>{start}</Start><Finish>{finish}</Finish>"
              f"<Duration>PT{dur * 8}H0M0S</Duration><DurationFormat>7</DurationFormat>"
              f"<Milestone>{1 if milestone else 0}</Milestone><Summary>{1 if summary else 0}</Summary>"
-             f"<Manual>0</Manual>"
-             + (f"<ConstraintType>4</ConstraintType><ConstraintDate>{snet}</ConstraintDate>" if snet
-                else "<ConstraintType>0</ConstraintType>")  # 4＝不早於…開始（最早開始日）
-             + "<CalendarUID>-1</CalendarUID>"]
+             # 進度欄位（Project 存檔時都會寫入）：尚未開工，實際 0、剩餘＝工期
+             f"<PercentComplete>0</PercentComplete><ActualDuration>PT0H0M0S</ActualDuration>"
+             f"<RemainingDuration>PT{dur * 8}H0M0S</RemainingDuration>"
+             # 4＝不早於…開始（最早開始日）；綱要順序為 ConstraintType → CalendarUID → ConstraintDate
+             + (f"<ConstraintType>4</ConstraintType><CalendarUID>-1</CalendarUID><ConstraintDate>{snet}</ConstraintDate>"
+                if snet else "<ConstraintType>0</ConstraintType><CalendarUID>-1</CalendarUID>")]
         if notes:
             x.append(f"<Notes>{escape(notes)}</Notes>")
         for p_uid, typ, lag in links:
