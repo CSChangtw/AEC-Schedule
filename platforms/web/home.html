@@ -34,6 +34,8 @@ header nav a{color:var(--mute);text-decoration:none;font-size:15px;white-space:n
 header nav a:hover{color:var(--ink)}
 .hero{padding:64px 0 40px}
 .nw{display:inline-block}
+br.m{display:none}
+@media (min-width:901px){.hero h1{white-space:nowrap;font-size:clamp(30px,calc((min(100vw,1120px) - 48px) / 23.6),48px);margin-bottom:28px}}
 .hero .grid{display:grid;grid-template-columns:1.05fr 1fr;gap:48px;align-items:center}
 .eyebrow{font-size:14px;color:var(--acc);font-weight:700;letter-spacing:.08em}
 h1{font-family:var(--serif);font-weight:900;font-size:clamp(32px,4.4vw,50px);line-height:1.2;margin:8px 0 20px;text-wrap:balance}
@@ -85,6 +87,7 @@ footer a{margin-right:16px}
 @media (max-width:900px){
   .hero{padding:40px 0 24px}
   .hero .grid,.split{grid-template-columns:1fr;gap:28px}
+  br.m{display:inline}
   .steps,.cards,.principles{grid-template-columns:1fr 1fr}
   .facts{grid-template-columns:1fr 1fr}
   .facts div:nth-child(3){border-left:0}
@@ -112,10 +115,10 @@ footer a{margin-right:16px}
 
 <main>
 <div class="hero"><div class="wrap">
+  <div class="eyebrow">工程進度規劃助理・繁體中文</div>
+  <h1><span class="nw">從工程資料到</span><span class="nw">網圖要徑，</span><br class="m"><span class="nw">一次排訂</span><span class="nw">進度管理計畫</span></h1>
   <div class="grid">
     <div>
-      <div class="eyebrow">工程進度規劃助理・繁體中文</div>
-      <h1><span class="nw">從工程資料到</span><span class="nw">網圖要徑，</span><br><span class="nw">一次排訂</span><span class="nw">進度管理計畫</span></h1>
       <p class="lede">交給 Agent 工程量清單、施工計畫書與產能資料，它會拆解 WBS、計算工期與<b class="t">要徑</b>，產出 Excel、Microsoft Project 檔與報告；施工期間再比對實際進度，提出預警與糾偏方案。</p>
       <div class="btns">
         <a class="btn pri" href="simulator/">▶ 開啟進度模擬器</a>
