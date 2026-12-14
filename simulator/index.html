@@ -120,7 +120,7 @@ textarea{width:100%;min-height:90px}
 <div id="tmsg"></div>
 <div class="card">
 <h2>WBS 作業清單與工期計算</h2>
-<p class="note">工期留空時自動計算：工程量 ÷（班組日產能 × 班組數量），無條件進位。先行作業寫法：B、C,D、C SS+6、F FS+7、C FF+4。工程量或產能不明請填「待確認」。</p>
+<p class="note">工期留空時自動計算：工程量 ÷（班組日產能 × 班組數量），無條件進位。先行作業寫法：B、C,D、C SS+6、F FS+7、C FF+4。工程量或產能不明請填「待確認」。最早開始日為選填：材料進場、許可取得等原因，該作業不得早於此日開工。</p>
 <div class="scroll"><table id="tt"></table></div>
 <div class="row" style="margin-top:12px"><button type="button" id="add">＋ 新增作業</button><button type="button" id="undo">↶ 復原</button><button type="button" id="reset">還原示範資料</button></div>
 <p class="note">示範資料為操作練習用的假設數值，實際專案請依契約與設計文件填寫。</p>
@@ -165,7 +165,7 @@ textarea{width:100%;min-height:90px}
 
 <section id="s-export" hidden>
 <div class="card"><h2>匯入作業清單（CSV）</h2>
-<p class="note">貼上 CSV 或從 Excel 複製的表格（第一列為欄名）。必要欄位：作業ID、作業名稱；其餘可用欄位：工項類別、單位、工程量、班組日產能、班組數量、工期、先行作業、資料來源、子計畫、資源、直接成本、趕工工期、趕工成本、樂觀工期、最可能工期、悲觀工期、目標日期。空白或「待確認」的欄位不會自動補值。上方橋梁立面動畫為跨河橋梁示範專用，匯入其他工程時請以甘特圖與網路圖為準。</p>
+<p class="note">貼上 CSV 或從 Excel 複製的表格（第一列為欄名）。必要欄位：作業ID、作業名稱；其餘可用欄位：工項類別、單位、工程量、班組日產能、班組數量、工期、先行作業、資料來源、子計畫、資源、直接成本、趕工工期、趕工成本、樂觀工期、最可能工期、悲觀工期、目標日期、最早開始日。空白或「待確認」的欄位不會自動補值。上方橋梁立面動畫為跨河橋梁示範專用，匯入其他工程時請以甘特圖與網路圖為準。</p>
 <textarea id="imp" placeholder="作業ID,作業名稱,工項類別,工程量,單位,班組日產能,班組數量,工期,先行作業&#10;A,測量放樣,施工準備,,,,,5,&#10;B,基礎開挖,基礎工程,600,m3,100,2,,A" style="min-height:140px;font-family:monospace;font-size:13px"></textarea>
 <div class="row"><button type="button" class="pri" id="impgo">取代目前作業清單</button><span class="note" id="impmsg" role="status"></span></div></div>
 <div class="card"><h2>Microsoft Project XML</h2>
@@ -250,6 +250,7 @@ function build(){
     if(!t.src)issues.push({id,lv:'複核',m:'未註明資料來源'});
     t.sub=String(r.sub||'').trim();t.res=parseRes(r.res);t.cost=num(r.cost);t.ccost=num(r.ccost);const cd=num(r.cdur);t.cdur=cd==null?null:Math.ceil(cd-1e-9);
     t.target=pd(r.target||'');t.dur1=t.dur;
+    const sn=String(r.snet||'').trim();t.snet=sn?pd(sn):null;if(sn&&!t.snet)issues.push({id,lv:'待確認',m:`最早開始日「${sn}」格式錯誤，請用 YYYY-MM-DD`});
     const a3=num(r.a),m3=num(r.m),b3=num(r.b);
     if(a3!=null&&m3!=null&&b3!=null){if(a3<=m3&&m3<=b3){t.a=a3;t.m=m3;t.b=b3;t.te=(a3+4*m3+b3)/6;t.sig=(b3-a3)/6;
         if(S.method!=='single'){t.dur=Math.ceil(t.te-1e-9);t.basis=`三時 (${fmt(a3)}+4×${fmt(m3)}+${fmt(b3)})/6=${t.te.toFixed(2)}，σ=${t.sig.toFixed(2)}`}}
@@ -309,14 +310,14 @@ function progress(base,cal){
   return out;
 }
 function forecast(base,prog,s,cal,ov={}){
-  const ts=base.map(t=>({...t,preds:t.preds.map(l=>({...l})),minEs:0,fixed:null}));const rem={};
+  const ts=base.map(t=>({...t,preds:t.preds.map(l=>({...l})),minEs:t.minEs||0,fixed:null}));const rem={};
   for(const t of ts){const p=prog[t.id],pct=p?p.pct:0;
     if(pct>=1){const fin=p.fin?cal.idx(p.fin):Math.min(t.ef,s);const st=p.start?cal.idx(p.start)-1:Math.min(t.es,fin);
       t.fixed=[st,fin];t.dur=fin-st;t.done=true;rem[t.id]=0}
     else if(pct>0){const a=p.start?cal.idx(p.start)-1:Math.min(t.es,s-1);const el=Math.max(1,s-a);
       let r=Math.ceil((1-pct)/(pct/el)-1e-9);if(ov[t.id]&&ov[t.id].rem!=null)r=ov[t.id].rem;rem[t.id]=r;
       t.preds=t.preds.filter(l=>l.t==='FF'||l.t==='SF');t.minEs=s;t.dur=r;t.rs=a;t.act=pct}
-    else{rem[t.id]=t.dur;t.minEs=s}}
+    else{rem[t.id]=t.dur;t.minEs=Math.max(t.minEs||0,s)}}
   const by=Object.fromEntries(ts.map(t=>[t.id,t]));
   for(const t of ts){t.preds=t.preds.filter(l=>{const p=by[l.p];
     if(p.rs!=null&&(l.t==='SS'||l.t==='SF')&&!t.fixed){t.minEs=Math.max(t.minEs,p.rs+l.l-(l.t==='SF'?t.dur:0));return false}return true})}
@@ -407,7 +408,9 @@ function compute(){
     if(tasks.some(t=>t.dur==null)||!st){M.blocked=true;return}
     M.blocked=false;
     const hol=String(S.hol||'').split(/[\s,，]+/).map(pd).filter(Boolean).map(fd);
-    M.cal=Cal(st,+S.wd,hol);M.total=cpm(tasks);M.chain=chain(tasks);
+    M.cal=Cal(st,+S.wd,hol);
+    for(const t of tasks){t.minEs=0;if(t.snet){const pre=new Date(t.snet);pre.setDate(pre.getDate()-1);t.minEs=M.cal.idx(pre)}}
+    M.total=cpm(tasks);M.chain=chain(tasks);
     try{M.adv=advanced()}catch(e){M.adv=null;M.issues.push({id:'—',lv:'複核',m:'進階分析失敗：'+e.message})}
     if(S.contract&&M.total>+S.contract)M.issues.unshift({id:'—',lv:'複核',m:`總工期 ${M.total} 日超過合約 ${S.contract} 日`});
     const sd=pd(S.sdate);
@@ -504,7 +507,7 @@ function mc(tasks,target,runs){
   for(let r=0;r<runs;r++){
     const d=base.map((b,i)=>{const q=dist[i];if(!q)return b;const x=gamma(q[2],R),y=gamma(q[3],R);return q[0]+(q[1]-q[0])*x/(x+y)});
     const es=Array(n).fill(0),ef=Array(n).fill(0);
-    for(let j=0;j<n;j++){let e=0;for(const[i,ty,lag]of pr[j])e=Math.max(e,ty==='FS'?ef[i]+lag:ty==='SS'?es[i]+lag:ty==='FF'?ef[i]+lag-d[j]:es[i]+lag-d[j]);es[j]=e;ef[j]=e+d[j]}
+    for(let j=0;j<n;j++){let e=ord[j].minEs||0;for(const[i,ty,lag]of pr[j])e=Math.max(e,ty==='FS'?ef[i]+lag:ty==='SS'?es[i]+lag:ty==='FF'?ef[i]+lag-d[j]:es[i]+lag-d[j]);es[j]=e;ef[j]=e+d[j]}
     const T=Math.max(...ef),lf=Array(n).fill(T);
     for(let j=n-1;j>=0;j--){let v=T;for(const[k,ty,lag]of sc[j])v=Math.min(v,ty==='FS'?lf[k]-d[k]-lag:ty==='SS'?lf[k]-d[k]-lag+d[j]:ty==='FF'?lf[k]-lag:lf[k]-lag+d[j]);lf[j]=v;if(v-d[j]-es[j]<=1e-6)cc[j]++}
     tot.push(T)}
@@ -521,6 +524,7 @@ function aoa(tasks){
   for(const t of tasks){const d=t.dur||0,Sn='S:'+t.id,En='E:'+t.id;f(Sn);f(En);
     if(!d){un(Sn,En);msl[Sn]=t.id}else arcs.push({tail:Sn,head:En,len:d,k:'act',task:t.id});
     if(!t.preds.length)arcs.push({tail:'START',head:Sn,len:0,k:'dummy'});
+    if(t.minEs)arcs.push({tail:'START',head:Sn,len:t.minEs,k:'lag',task:t.id,label:`限制開始 第${t.minEs+1}天`});
     if(!hs.has(t.id))arcs.push({tail:En,head:'END',len:0,k:'dummy'});
     for(const l of t.preds){const p=by[l.p],dp=p.dur||0,lab=l.t+(l.l?(l.l>0?'+':'')+l.l:'');
       if(l.t==='FS'){if(l.l>=0)arcs.push({tail:'E:'+p.id,head:Sn,len:l.l,k:l.l?'lag':'dummy',task:t.id,label:l.l?lab:''});
@@ -722,10 +726,11 @@ const tagCls={'高':'t-h','中':'t-m','低':'t-l','—':'t-p','待確認':'t-p',
 function renderTasks(){
   const cols=[['id','ID','id'],['pkg','工項類別','w'],['name','作業名稱','wn'],['qty','工程量','n'],['unit','單位','n'],['rate','日產能','n'],['crews','班組','n'],['dur','工期(填)','n']];
   const byId=Object.fromEntries((M.tasks||[]).map(t=>[t.id,t]));
-  $('tt').innerHTML=`<thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join('')}<th class="r">採用工期</th><th>先行作業</th><th>資料來源</th><th></th></tr></thead><tbody>`+
+  $('tt').innerHTML=`<thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join('')}<th class="r">採用工期</th><th>先行作業</th><th>最早開始日</th><th>資料來源</th><th></th></tr></thead><tbody>`+
     S.tasks.map((r,i)=>{const t=byId[String(r.id).trim()];return`<tr>${cols.map(c=>`<td><input class="${c[2]||''}" data-i="${i}" data-k="${c[0]}" value="${esc(r[c[0]])}" aria-label="${c[1]}"></td>`).join('')}
     <td class="r">${t?(t.dur==null?'<span class="tag t-p">待確認</span>':`<b class="num" style="font-size:20px">${t.dur}</b><div class="note">${esc(t.basis)}</div>`):''}</td>
     <td><input data-i="${i}" data-k="preds" value="${esc(r.preds)}" aria-label="先行作業" style="min-width:130px"></td>
+    <td><input type="date" data-i="${i}" data-k="snet" value="${esc(r.snet||'')}" aria-label="最早開始日" title="不得早於此日開工（材料進場、許可取得等）"></td>
     <td><input data-i="${i}" data-k="src" value="${esc(r.src)}" aria-label="資料來源" style="min-width:150px"></td>
     <td><button type="button" data-del="${i}" aria-label="刪除作業">✕</button></td></tr>`}).join('')+'</tbody>';
   const iss=(M.issues||[]);
@@ -787,9 +792,9 @@ function renderExport(){
   for(let dt=1;dt<=7;dt++){const iso=dt===1?7:dt-1;o+=iso<=c.wd?`<WeekDay><DayType>${dt}</DayType><DayWorking>1</DayWorking><WorkingTimes><WorkingTime><FromTime>08:00:00</FromTime><ToTime>12:00:00</ToTime></WorkingTime><WorkingTime><FromTime>13:00:00</FromTime><ToTime>17:00:00</ToTime></WorkingTime></WorkingTimes></WeekDay>`:`<WeekDay><DayType>${dt}</DayType><DayWorking>0</DayWorking></WeekDay>`}
   for(const h of c.hol)o+=`<WeekDay><DayType>0</DayType><DayWorking>0</DayWorking><TimePeriod><FromDate>${h}T00:00:00</FromDate><ToDate>${h}T23:59:00</ToDate></TimePeriod></WeekDay>`;
   o+=`</WeekDays></Calendar></Calendars>\n<Tasks>\n`;let seq=0,nu=tasks.length+1;
-  const T=(u,name,lv,on,s,f,d,ms,sum,links,notes)=>`<Task><UID>${u}</UID><ID>${++seq}</ID><Name>${x(name)}</Name><Type>1</Type><IsNull>0</IsNull><OutlineNumber>${on}</OutlineNumber><OutlineLevel>${lv}</OutlineLevel><Start>${s}</Start><Finish>${f}</Finish><Duration>PT${d*8}H0M0S</Duration><DurationFormat>7</DurationFormat><Milestone>${ms?1:0}</Milestone><Summary>${sum?1:0}</Summary><Manual>0</Manual>${notes?`<Notes>${x(notes)}</Notes>`:''}${(links||[]).map(l=>`<PredecessorLink><PredecessorUID>${uid[l.p]}</PredecessorUID><Type>${tc[l.t]}</Type><CrossProject>0</CrossProject><LinkLag>${l.l*4800}</LinkLag><LagFormat>7</LagFormat></PredecessorLink>`).join('')}</Task>\n`;
+  const T=(u,name,lv,on,s,f,d,ms,sum,links,notes,cons)=>`<Task><UID>${u}</UID><ID>${++seq}</ID><Name>${x(name)}</Name><Type>1</Type><IsNull>0</IsNull><OutlineNumber>${on}</OutlineNumber><OutlineLevel>${lv}</OutlineLevel><Start>${s}</Start><Finish>${f}</Finish><Duration>PT${d*8}H0M0S</Duration><DurationFormat>7</DurationFormat><Milestone>${ms?1:0}</Milestone><Summary>${sum?1:0}</Summary><Manual>0</Manual>${cons?`<ConstraintType>4</ConstraintType><ConstraintDate>${cons}</ConstraintDate>`:'<ConstraintType>0</ConstraintType>'}${notes?`<Notes>${x(notes)}</Notes>`:''}${(links||[]).map(l=>`<PredecessorLink><PredecessorUID>${uid[l.p]}</PredecessorUID><Type>${tc[l.t]}</Type><CrossProject>0</CrossProject><LinkLag>${l.l*4800}</LinkLag><LagFormat>7</LagFormat></PredecessorLink>`).join('')}</Task>\n`;
   let n=0;
-  const leaf=(t,lv,on)=>T(uid[t.id],t.name,lv,on,sd(t)+(t.dur?'T08:00:00':'T17:00:00'),fdt(t)+'T17:00:00',t.dur,!t.dur,false,t.preds,`作業ID：${t.id}；工期依據：${t.basis}；資料來源：${t.src||'待確認'}`);
+  const leaf=(t,lv,on)=>T(uid[t.id],t.name,lv,on,sd(t)+(t.dur?'T08:00:00':'T17:00:00'),fdt(t)+'T17:00:00',t.dur,!t.dur,false,t.preds,`作業ID：${t.id}；工期依據：${t.basis}；資料來源：${t.src||'待確認'}`,t.minEs?fd(c.day(t.minEs))+'T08:00:00':'');
   const sum=(nm,ms,lv,on)=>T(nu++,nm,lv,on,sd(ms.reduce((a,b)=>a.es<=b.es?a:b))+'T08:00:00',fdt(ms.reduce((a,b)=>a.ef>=b.ef?a:b))+'T17:00:00',Math.max(...ms.map(t=>t.ef))-Math.min(...ms.map(t=>t.es)),false,true);
   const grp=(ms,keys,lv,pre)=>{if(!keys.length){ms.forEach((t,k)=>o+=leaf(t,lv,pre+(k+1)));return}
     const key=keys[0],names=[...new Set(ms.map(t=>t[key]).filter(Boolean))];if(!names.length)return grp(ms,keys.slice(1),lv,pre);let k=0;
@@ -854,7 +859,7 @@ $('play').addEventListener('click',()=>{if(playing)return stop();const r=$('day'
   playing=setInterval(()=>{r.value=Math.min(+r.max,+r.value+(fast?10:1));renderStage();if(+r.value>=+r.max)stop()},fast?400:90)});
 
 // ---- 匯入作業清單（CSV／Excel 貼上） ----
-const IMPCOL={id:['作業ID','ID','編號','作業編號','任務ID'],name:['作業名稱','施工作業','名稱','任務名稱'],pkg:['工項類別','分項','工作包'],unit:['單位'],qty:['工程量','數量'],rate:['班組日產能','日產能','產能'],crews:['班組數量','班組數','班組'],dur:['工期','工期(工作天)','工期（工作天）','工作天'],preds:['先行作業','前置作業','緊前作業','緊前任務'],src:['資料來源','來源','依據'],sub:['子計畫','次計畫'],res:['資源','共用資源','機具'],cost:['直接成本','正常成本','成本'],cdur:['趕工工期','最短工期'],ccost:['趕工成本'],a:['樂觀工期','樂觀時間'],m:['最可能工期','最可能時間'],b:['悲觀工期','悲觀時間'],target:['目標日期','里程碑目標日','契約節點日']};
+const IMPCOL={id:['作業ID','ID','編號','作業編號','任務ID'],name:['作業名稱','施工作業','名稱','任務名稱'],pkg:['工項類別','分項','工作包'],unit:['單位'],qty:['工程量','數量'],rate:['班組日產能','日產能','產能'],crews:['班組數量','班組數','班組'],dur:['工期','工期(工作天)','工期（工作天）','工作天'],preds:['先行作業','前置作業','緊前作業','緊前任務'],src:['資料來源','來源','依據'],snet:['最早開始日','限制開始日','不早於'],sub:['子計畫','次計畫'],res:['資源','共用資源','機具'],cost:['直接成本','正常成本','成本'],cdur:['趕工工期','最短工期'],ccost:['趕工成本'],a:['樂觀工期','樂觀時間'],m:['最可能工期','最可能時間'],b:['悲觀工期','悲觀時間'],target:['目標日期','里程碑目標日','契約節點日']};
 function parseTable(txt){const sep=txt.split('\n')[0].includes('\t')?'\t':',';const rows=[];let row=[],cell='',inq=false;
   for(let i=0;i<txt.length;i++){const c=txt[i];
     if(inq){if(c==='"'){if(txt[i+1]==='"'){cell+='"';i++}else inq=false}else cell+=c}
