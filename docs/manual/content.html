@@ -1,0 +1,567 @@
+<header class="cover">
+  <p class="kicker">AEC-SCHEDULE ／ 使用手冊</p>
+  <h1>工程進度管理系統 Agent<span>設計・部署・操作手冊</span></h1>
+  <div class="meta">
+    <div><b>版本</b>{{VERSION}}</div>
+    <div><b>日期</b>{{DATE}}</div>
+    <div><b>適用對象</b>工程師、排程人員、IT 部署人員</div>
+    <div><b>示範案例</b>跨河橋梁 120 m</div>
+  </div>
+</header>
+
+<p class="lead">本手冊說明 <b class="t">工程進度管理系統 Agent</b>（以下簡稱 Agent）怎麼設計、怎麼部署到各種 AI 平台，以及怎麼一步一步排出施工進度計畫、追蹤進度和糾偏。</p>
+
+<div class="cards">
+  <div><h4>只想先試用</h4>開啟 <a href="{{SITE}}">{{SITE}}</a>，不用登入，直接操作跨河橋梁示範。見 <a href="#op-sim">4.8</a>。</div>
+  <div><h4>要部署給團隊</h4>先看 <a href="#dp-choose">3.1 平台選擇</a>，再照對應小節設定。</div>
+  <div><h4>要排自己的工程</h4>從 <a href="#op-quick">4.1 快速開始</a> 做起，依序完成六個步驟。</div>
+</div>
+
+<div class="warn"><b>使用前必讀</b>Agent 的最高原則是<b class="k">沒有依據的資料一律標「待確認」，不自行補造工程量、產能、班組數、開工日期或假日</b>。缺資料時 Agent 會停下來詢問，而不是猜一個數字繼續算。</div>
+
+<!-- ======================================================== 第 1 章 -->
+<section class="chap">
+<h2 id="ov"><span class="no">第 1 章</span>系統概觀</h2>
+
+<h3 id="ov-purpose">1.1 目的與功能</h3>
+<p>Agent 把散落的施工資料（工程量清單、施工計畫書、設計圖說、材料進場計畫、班組產能、合約工期節點），整理成<b class="k">可計算、可調整、可管控</b>的進度計畫。核心是固定的六個步驟：</p>
+<table>
+<tr><th>步驟</th><th>做什麼</th><th>交付物</th></tr>
+<tr><td>1 施工資料整理</td><td>收集與分類資料，找出缺漏</td><td>資料索引表、缺失資訊清單、來源追溯表</td></tr>
+<tr><td>2 WBS 作業拆解</td><td>依專業／區域拆成工作包，每項作業給唯一 <b class="t">作業ID</b></td><td>WBS 作業清單</td></tr>
+<tr><td>3 工期計算</td><td>工期 = 工程量 ÷（班組日產能 × 班組數量）</td><td>工期計算表</td></tr>
+<tr><td>4 邏輯關係與要徑</td><td><b class="t">FS／SS／FF／SF</b> 與搭接，用 <b class="t">要徑法（CPM）</b>計算</td><td>要徑計算表、總工期</td></tr>
+<tr><td>5 甘特圖與網路圖</td><td>產出 Excel、Microsoft Project XML、HTML 報告</td><td>進度計畫.xlsx、.xml、報告.html</td></tr>
+<tr><td>6 進度追蹤與糾偏</td><td>計畫與實際比對、預警分級、糾偏方案比較</td><td>進度偏差分析.xlsx、進度預警報告.html</td></tr>
+</table>
+<p>另外有六項 <b class="t">進階分析</b>，作業清單有對應欄位時才會執行：</p>
+<table>
+<tr><th>進階分析</th><th>需要的資料</th><th>產出</th></tr>
+<tr><td><b class="t">箭線圖(AOA／ADM)</b></td><td>不需額外資料，由緊前關係自動轉換</td><td>時標箭線圖、事件表（ET／LT）</td></tr>
+<tr><td><b class="t">里程碑</b>工期與要徑</td><td>工期 0 的作業、目標日期</td><td>累計工期、預計日期、餘裕、里程碑要徑</td></tr>
+<tr><td><b class="t">主計畫／子計畫</b></td><td>「子計畫」欄</td><td>拆成子計畫檔，或把子計畫合併回主計畫</td></tr>
+<tr><td><b class="t">共用資源</b>調度</td><td>「資源」欄＋可用數量</td><td>每日負荷、衝突期間、可調度工項</td></tr>
+<tr><td><b class="t">成本—工期</b></td><td>直接成本、趕工工期、趕工成本、每日間接成本</td><td>最低總成本工期與最短工期，以及各自的要徑</td></tr>
+<tr><td>工期估計方法</td><td>樂觀／最可能／悲觀工期</td><td><b class="t">單時</b>、<b class="t">三時（PERT）</b>、<b class="t">機率工時（蒙地卡羅）</b></td></tr>
+</table>
+
+<h3 id="ov-principle">1.2 設計原則</h3>
+<ul>
+<li><b class="k">不補造資料</b>：每個數字都要有「資料來源」（檔名＋頁次／條次／表格列）。Agent 可以<em>建議</em>數值，但必須說明是建議，經使用者同意後才採用。</li>
+<li><b class="k">計算交給程式</b>：ES／EF／LS／LF／總時差一律由排程引擎計算，AI 不心算。引擎會檢查循環依賴、處理搭接與工作日曆。</li>
+<li><b>先邏輯、後計畫</b>：先把施工順序與搭接理由講清楚，再談壓縮工期；壓縮時先調邏輯搭接，再談加資源。</li>
+<li><b>用詞固定</b>：施工項目稱「作業」、critical path 稱「<b class="t">要徑</b>」、時間條狀圖只稱「<b class="t">甘特圖</b>」；網路圖稱「<b class="t">節點圖(AON／PDM)</b>」與「<b class="t">箭線圖(AOA／ADM)</b>」。Microsoft Project 的欄位也稱前置作業、摘要作業、要徑作業。</li>
+</ul>
+
+<h3 id="ov-arch">1.3 系統架構</h3>
+<p>整個系統是「<b>一套規則、一個排程引擎、多種使用介面</b>」。規則（用詞、原則、流程）寫在 <code>platforms/prompts/核心指令.md</code> 與技能說明 <code>SKILL.md</code>；計算全部由 Python 排程引擎 <code>schedule.py</code> 執行。各平台只是呼叫引擎的方式不同。</p>
+{{img:圖:架構圖|系統架構：所有完整版介面都呼叫同一個排程引擎，算出的結果一致}}
+<table>
+<tr><th>元件</th><th>位置</th><th>說明</th></tr>
+<tr><td><b class="t">排程引擎</b></td><td><code>construction-schedule-tw/scripts/</code></td><td>8 個 Python 檔，只需要 <code>openpyxl</code> 套件</td></tr>
+<tr><td><b class="t">Claude 技能包</b></td><td><code>dist/construction-schedule-tw.skill</code></td><td>規則＋引擎＋6 份作業指引，裝進 Claude 即可用</td></tr>
+<tr><td><b class="t">MCP 伺服器</b></td><td><code>platforms/mcp/server.py</code></td><td>把引擎包成 8 個工具，供支援 MCP 的 AI 助理呼叫</td></tr>
+<tr><td>平台指令包</td><td><code>platforms/chatgpt|gemini|copilot/</code></td><td>各平台的指令檔，搭配 <code>dist/</code> 的知識包</td></tr>
+<tr><td><b class="t">線上進度模擬器</b></td><td><code>simulator/index.html</code></td><td>單一 HTML 檔，瀏覽器內以 JavaScript 執行同一套計算</td></tr>
+</table>
+
+<h3 id="ov-files">1.4 檔案結構</h3>
+<pre><code>AEC-Schedule/
+├─ construction-schedule-tw/      技能本體
+│  ├─ SKILL.md                    Agent 的規則與流程
+│  ├─ scripts/                    排程引擎（schedule.py 為入口）
+│  ├─ references/                 六份作業指引
+│  └─ examples/                   跨河橋梁示範的輸入與產出
+├─ platforms/
+│  ├─ mcp/                        MCP 伺服器與設定說明
+│  ├─ chatgpt/ gemini/ copilot/   各平台指令檔
+│  ├─ prompts/核心指令.md          共用規則
+│  ├─ web/build_site.sh           組出靜態網站
+│  └─ build_packs.py              產生指令檔與知識包
+├─ simulator/index.html           線上進度模擬器
+├─ dist/                          技能包與各平台知識包
+├─ docs/                          截圖與本手冊
+├─ .github/workflows/pages.yml    GitHub Pages 自動發布
+├─ netlify.toml  vercel.json      其他網站託管設定
+└─ .vscode/mcp.json               VS Code 的 MCP 設定</code></pre>
+</section>
+
+<!-- ======================================================== 第 2 章 -->
+<section class="chap">
+<h2 id="ds"><span class="no">第 2 章</span>系統設計</h2>
+
+<h3 id="ds-flow">2.1 六步作業流程</h3>
+<p>六個步驟有先後順序，<b class="k">前一步沒完成不進下一步</b>。最常見的錯誤是資料還沒齊就急著排程，結果算出來的總工期沒有依據。</p>
+{{img:圖:流程圖|六步作業流程；第 4 步與第 6 步是管控重點，落後時回到邏輯與資源調整}}
+
+<h3 id="ds-data">2.2 資料模型：作業清單</h3>
+<p>所有計算都從一張 <b class="t">作業清單</b> 開始，可以是 Excel（工作表「作業清單」）或 CSV。第一列是欄名，欄名有多種常見寫法都能辨識（例如「作業ID」「編號」「作業編號」）。</p>
+<table>
+<tr><th>欄位</th><th>必要性</th><th>說明</th></tr>
+<tr><td>作業ID</td><td><b class="k">必要</b></td><td>唯一代碼，不可重複，例如 <code>A</code>、<code>C1</code></td></tr>
+<tr><td>作業名稱</td><td><b class="k">必要</b></td><td>例如「基樁施工」</td></tr>
+<tr><td>工作包</td><td>建議</td><td>WBS 的上層分組，Project 裡會變成摘要作業</td></tr>
+<tr><td>工程量、單位</td><td>計算工期用</td><td>來自工程量清單</td></tr>
+<tr><td>班組日產能、班組數量</td><td>計算工期用</td><td>來自班組產能統計與施工計畫</td></tr>
+<tr><td>工期</td><td>擇一</td><td>有工程量與產能時留空由引擎計算；準備、驗收類直接填；<b class="t">里程碑</b>填 0</td></tr>
+<tr><td>緊前作業</td><td>建議</td><td>寫法見 <a href="#ds-cpm">2.4</a></td></tr>
+<tr><td>資料來源</td><td><b class="k">強烈建議</b></td><td>沒填會列為「複核」事項</td></tr>
+<tr><td>子計畫</td><td>選填</td><td>主計畫拆分用</td></tr>
+<tr><td>資源</td><td>選填</td><td>例如 <code>履帶吊車×2</code>；可用數量寫在「資源」工作表</td></tr>
+<tr><td>直接成本、趕工工期、趕工成本</td><td>選填</td><td>成本—工期分析用</td></tr>
+<tr><td>樂觀工期、最可能工期、悲觀工期</td><td>選填</td><td>三時與機率工時用</td></tr>
+<tr><td>目標日期</td><td>選填</td><td>里程碑或契約節點的目標日（YYYY-MM-DD）</td></tr>
+</table>
+<p>範本另有「資源」工作表（資源名稱、可用數量）與「實際進度」工作表（作業ID、實際完成量或完成百分比、實際開始日、實際完成日）。</p>
+
+<h3 id="ds-dur">2.3 工期計算</h3>
+<pre><code>工期（工作天）= 工程量 ÷（班組日產能 × 班組數量），無條件進位到整數</code></pre>
+<p>例：基樁 36 支，每組每天 1 支，2 組 → 36 ÷ (1 × 2) = 18 工作天。若同時填了工期與工程量，引擎會比對兩者，不一致時列為複核事項。</p>
+<div class="warn"><b>注意</b>產能要有依據（歷史資料、現場條件、施工方案），工期要複核，<b class="k">不能為了趕工期而盲目提高產能</b>：材料供應、人員配置、作業面大小都是限制。</div>
+
+<h3 id="ds-cpm">2.4 邏輯關係與要徑法</h3>
+<table>
+<tr><th>代碼</th><th>名稱</th><th>意義</th><th>寫法範例</th></tr>
+<tr><td><b class="t">FS</b></td><td>完成-開始</td><td>緊前作業完成後，緊後作業才能開始（預設）</td><td><code>B</code>、<code>F FS+7</code>（養護 7 天）</td></tr>
+<tr><td><b class="t">SS</b></td><td>開始-開始</td><td>緊前作業開始後若干天，緊後作業即可開始</td><td><code>C SS+6</code></td></tr>
+<tr><td><b class="t">FF</b></td><td>完成-完成</td><td>緊前作業完成後若干天，緊後作業才能完成</td><td><code>C FF+4</code></td></tr>
+<tr><td><b class="t">SF</b></td><td>開始-完成</td><td>緊前作業開始後，緊後作業才能完成（少用）</td><td><code>D SF</code></td></tr>
+</table>
+<p>多個緊前作業用逗號分隔，例如 <code>C SS+6, C FF+4</code>。引擎以要徑法計算下列指標：</p>
+<ul>
+<li><b class="t">ES</b> 最早開始、<b class="t">EF</b> 最早完成：由起點順推。</li>
+<li><b class="t">LS</b> 最遲開始、<b class="t">LF</b> 最遲完成：由終點逆推，不影響總工期的最遲時間。</li>
+<li><b class="t">總時差（TF）</b> = LS − ES，不影響總工期可延誤的天數。<b class="k">TF = 0 的作業就是要徑作業</b>。</li>
+<li><b class="t">自由時差</b>：不影響任何緊後作業最早開始可延誤的天數。</li>
+</ul>
+<div class="tip"><b>自動檢查</b>循環依賴會直接擋下並指出是哪幾項作業；有多個起點或終點時會提示補上邏輯。</div>
+
+<h3 id="ds-net">2.5 甘特圖與網路圖</h3>
+<p><b class="t">甘特圖</b>以橫條表示每項作業的時間，橘色為要徑作業、細線為總時差、菱形為里程碑。施工網路圖有兩種表示法，報告與模擬器上方都有切換鍵：</p>
+<ul>
+<li><b class="t">節點圖(AON／PDM)</b>：方框是作業，框內有 ES、EF、LS、LF、TF；箭線只表示邏輯關係。</li>
+<li><b class="t">箭線圖(AOA／ADM)</b>：箭線是作業、圓圈是事件，依時間刻度繪製，標出事件的 ET／LT。多餘的虛作業會自動合併，SS／FF／SF 搭接以虛線表示。</li>
+</ul>
+{{img:16_模擬器_AON網路圖|節點圖(AON／PDM)：方框內為 ES、工期、EF、LS、TF、LF，橘色粗線為要徑}}
+{{img:12_模擬器_AOA網路圖|箭線圖(AOA／ADM)：時標繪製，菱形為里程碑，虛線為虛作業與搭接}}
+
+<h3 id="ds-track">2.6 進度追蹤與預警</h3>
+<p>輸入某一 <b class="t">狀態日</b> 的實際進度後，引擎計算每項作業的計畫完成％與實際完成％，用實際速度推估剩餘工期，重新排程得到 <b class="t">預測總工期</b>。</p>
+<table>
+<tr><th>等級</th><th>條件</th><th>建議措施</th></tr>
+<tr><td><b class="k">高</b></td><td>要徑作業延誤並影響總工期，或要徑作業偏差超過 15 個百分點</td><td>立即糾偏</td></tr>
+<tr><td>中</td><td>偏差超過 5 個百分點、延誤耗用過半總時差、應開工未回報、受前序延誤超出自身時差</td><td>補充人員、調整順序、追蹤原因</td></tr>
+<tr><td>低</td><td>按計畫，或延誤仍在時差內</td><td>維持施工節奏</td></tr>
+</table>
+<p>針對最嚴重的延誤作業，引擎試算三種 <b class="t">糾偏方案</b> 並比較預測總工期：</p>
+<ol class="steps">
+<li><b>增加作業班組</b>：以作業面可容納的上限為限（預設為原班組數的 2 倍），不會算出不切實際的人力。</li>
+<li><b>延長作業時間</b>：每日 8 小時延長為 10 小時。</li>
+<li><b>優化工序邏輯</b>：把緊後工序的 FS 改成 SS＋FF 搭接。</li>
+</ol>
+<div class="warn"><b>注意</b>糾偏方案是試算結果，<b class="k">必須經現場資源、施工邏輯與安全複核後才能更新計畫</b>。</div>
+
+<h3 id="ds-adv">2.7 進階分析</h3>
+<h4>里程碑</h4>
+<p>工期 0 的作業或填了目標日期的作業視為里程碑。報告列出累計工期、預計日期、對目標日期的餘裕，以及控制該里程碑日期的作業鏈（里程碑要徑）。落後目標的里程碑會列為複核事項。</p>
+<h4>主計畫／子計畫</h4>
+<p>依「子計畫」欄把主計畫拆成多個子計畫檔。若某作業的緊前作業屬於其他子計畫，會以 <b class="t">介面作業</b> 帶入，日期沿用主計畫，所以子計畫單獨排程的結果與主計畫一致。多個子計畫也能合併回主計畫，作業ID 重複時自動加上子計畫名稱。</p>
+<h4>共用資源</h4>
+<p>重要機具（例如履帶吊車）同時被多項作業使用時，引擎算出每日需求，找出超過可用數量的期間，並列出<b class="k">有時差、可以挪開的作業</b>與可移動的範圍。</p>
+{{img:13_模擬器_資源調度|共用資源：履帶吊車第 60–64 天需要 3 台、只有 2 台；引道工程有 17 天時差，延後 5 天即可，總工期不變}}
+<h4>成本—工期</h4>
+<p>依各作業的 <b class="t">成本斜率</b>（每縮短一天增加的直接成本）由低到高逐日趕工，同時考慮多條要徑。提供每日間接成本時，找出總成本最低的工期；也算出能壓到的最短工期。兩者都列出要徑與要趕哪些作業。</p>
+{{img:14_模擬器_成本工期|成本—工期：最低總成本 100 天、最短工期 86 天}}
+<h4>工期估計方法</h4>
+<table>
+<tr><th>方法</th><th>計算</th><th>產出</th></tr>
+<tr><td><b class="t">單時</b></td><td>每項作業一個確定工期</td><td>確定的總工期</td></tr>
+<tr><td><b class="t">三時（PERT）</b></td><td>te = (a + 4m + b) / 6，σ = (b − a) / 6</td><td>期望工期、標準差、合約內完工機率</td></tr>
+<tr><td><b class="t">機率工時</b></td><td>蒙地卡羅模擬（Beta-PERT 分佈，預設 2000 次）</td><td>P50／P80／P90 工期、完工機率</td></tr>
+</table>
+<div class="warn"><b>注意</b>三時數值（樂觀 a、最可能 m、悲觀 b）<b class="k">必須有依據</b>（歷史紀錄、專家判斷），沒填就不做機率分析，只列為待確認。</div>
+{{img:15_模擬器_機率工時|機率工時：PERT 三時估計與 2000 次蒙地卡羅模擬的工期分佈}}
+
+<h3 id="ds-out">2.8 輸出檔案</h3>
+{{img:圖:資料流|資料流：plan 產出四個檔案；其中基準計畫.json 是之後追蹤進度的比較基準}}
+<table>
+<tr><th>檔案</th><th>內容</th></tr>
+<tr><td><code>進度計畫.xlsx</code></td><td>摘要、WBS 作業清單、工期計算表、要徑計算、甘特圖、Project 匯入表、待確認與複核、來源追溯表；有資料時另有 AOA 事件表、里程碑、資源、成本工期、工期估計、子計畫等工作表</td></tr>
+<tr><td><code>進度計畫_MSProject.xml</code></td><td>Microsoft Project 直接開啟：子計畫 → 工作包 → 作業三層、四種關係與搭接、工作日曆與假日</td></tr>
+<tr><td><code>進度計畫報告.html</code></td><td>重點數字、甘特圖、網路圖（可切換）、里程碑、資源負荷、成本曲線、工期分佈、計算表</td></tr>
+<tr><td><code>基準計畫.json</code></td><td>進度追蹤的比較基準，<b class="k">請妥善保存</b></td></tr>
+<tr><td><code>進度偏差分析.xlsx</code></td><td>每項作業的計畫％、實際％、偏差、預測完成日、預警等級</td></tr>
+<tr><td><code>進度預警報告.html</code></td><td>預警清單、累計進度曲線、預測甘特圖、糾偏方案比較</td></tr>
+</table>
+
+<h3 id="ds-verify">2.9 示範案例與計算驗證</h3>
+<p>內建的 <b class="t">跨河橋梁 120 m</b> 示範：3 跨 × 40 m 預力 I 型梁、2 座橋台、2 座河中橋墩、36 支全套管基樁；14 項作業（含 2 個里程碑）、5 個工作包、3 個子計畫；2027-01-04 開工，每週施工 6 天，合約工期 110 天。</p>
+<div class="kpi">
+  <div><b>103 天</b><span>總工期（2027-05-03 完工）</span></div>
+  <div><b>7 天</b><span>距合約 110 天的餘裕</span></div>
+  <div><b>108 天</b><span>2/18 狀態日的預測總工期</span></div>
+  <div><b>85.7%</b><span>PERT：110 天內完工機率</span></div>
+</div>
+<table>
+<tr><th>項目</th><th>結果</th></tr>
+<tr><td>要徑</td><td>A→B→C→D→E→N→G→H→J→K→L→M</td></tr>
+<tr><td>非要徑作業</td><td>F 預力梁預鑄（TF 12 天）、I 引道擋土牆（TF 17 天）</td></tr>
+<tr><td>里程碑</td><td>N 下部結構完成：第 59 天，比目標早 2 天；M 通車：第 103 天，比目標早 7 天</td></tr>
+<tr><td>箭線圖</td><td>16 個事件、12 條作業箭線</td></tr>
+<tr><td>成本—工期（每日間接成本 18）</td><td>最低總成本 100 天（伸縮縫護欄趕 3 天）；最短工期 86 天</td></tr>
+<tr><td>蒙地卡羅 2000 次</td><td>P50 106.5、P80 109.6、P90 111.2 天；110 天內完工機率 82.8%</td></tr>
+<tr><td>進度追蹤（2027-02-18）</td><td>基樁計畫 83%、實際 50%；糾偏方案：增加班組 104 天、延長作業時間 105 天、優化工序 108 天</td></tr>
+<tr><td>主／子計畫</td><td>拆成 3 個子計畫再合併回來，總工期仍為 103 天</td></tr>
+</table>
+<p>以上數字由排程引擎算出並逐項人工核對；線上模擬器的計算結果相同（蒙地卡羅因亂數產生器不同，數字略有差異，例如完工機率 83.5%）。</p>
+</section>
+
+<!-- ======================================================== 第 3 章 -->
+<section class="chap">
+<h2 id="dp"><span class="no">第 3 章</span>部署</h2>
+
+<h3 id="dp-choose">3.1 平台選擇</h3>
+<p>選擇依據是<b>使用者已經在用哪個 AI 助理</b>。各平台共用同一套規則，差別在「計算由誰執行」：</p>
+{{img:圖:平台選擇|平台選擇：藍框為完整功能；Gemini、Copilot 由 AI 整理資料，計算交給線上模擬器}}
+<table>
+<tr><th>平台</th><th>計算方式</th><th>功能</th><th>本手冊</th></tr>
+<tr><td>Claude（網頁、App、Claude Code）</td><td>技能包內的引擎</td><td>完整</td><td><a href="#dp-claude">3.2</a></td></tr>
+<tr><td>Claude Desktop、Cursor、VS Code Copilot、Gemini CLI、Codex、ChatGPT 開發者模式</td><td>MCP 伺服器</td><td>完整</td><td><a href="#dp-mcp">3.3</a></td></tr>
+<tr><td>ChatGPT 自訂 GPT</td><td>Code Interpreter 執行引擎</td><td>完整</td><td><a href="#dp-gpt">3.4</a></td></tr>
+<tr><td>Gemini Gem、Microsoft 365 Copilot</td><td>AI 整理作業清單，貼到模擬器計算</td><td>整理＋模擬器</td><td><a href="#dp-gem">3.5</a></td></tr>
+<tr><td>任何瀏覽器</td><td>線上模擬器</td><td>模擬器功能</td><td><a href="#dp-web">3.6</a></td></tr>
+</table>
+
+<h3 id="dp-claude">3.2 Claude 技能包</h3>
+<h4>Claude 網頁版或 App</h4>
+<ol class="steps">
+<li>從 <a href="{{REPO}}">{{REPO}}</a> 下載 <code>dist/construction-schedule-tw.skill</code>。</li>
+<li>Claude →「設定 → 功能 → 技能」→ 上傳技能檔。</li>
+<li>在對話中直接說需求，例如「幫我把這份工程量清單排成施工進度計畫」，技能會自動啟用。</li>
+</ol>
+<h4>Claude Code</h4>
+<pre><code>git clone {{REPO}}.git
+cp -r AEC-Schedule/construction-schedule-tw ~/.claude/skills/
+pip install openpyxl</code></pre>
+<div class="note"><b>觸發詞</b>提到施工進度計畫、工程排程、工期計算、要徑（含關鍵線路、critical path）、甘特圖（含橫道圖）、網路圖、WBS、MS Project、進度落後、趕工、預警、里程碑、資源平衡、PERT、蒙地卡羅、主計畫、子計畫等都會啟用；回覆一律使用固定用詞。</div>
+
+<h3 id="dp-mcp">3.3 MCP 伺服器</h3>
+<p><b class="t">MCP（Model Context Protocol）</b> 是讓 AI 助理呼叫外部工具的開放標準。MCP 伺服器把排程引擎包成 8 個工具：</p>
+<table>
+<tr><th>工具</th><th>用途</th></tr>
+<tr><td><code>get_template</code></td><td>產生作業清單範本（可含橋梁示範資料）</td></tr>
+<tr><td><code>inventory</code></td><td>步驟 1：掃描專案資料夾，產出資料索引表與缺失清單</td></tr>
+<tr><td><code>plan_schedule</code></td><td>步驟 3–5：排程、要徑、進階分析與全部輸出檔</td></tr>
+<tr><td><code>track_progress</code></td><td>步驟 6：偏差、預警、預測總工期、糾偏方案</td></tr>
+<tr><td><code>split_plan</code>／<code>merge_plans</code></td><td>主計畫拆分、子計畫合併</td></tr>
+<tr><td><code>read_result</code></td><td>讀回輸出檔內容（給沒有檔案系統的平台）</td></tr>
+<tr><td><code>read_guide</code></td><td>查閱六份作業指引</td></tr>
+</table>
+<h4>安裝</h4>
+<p>需要 Python 3.10 以上。</p>
+<pre><code>git clone {{REPO}}.git
+cd AEC-Schedule
+pip install -r platforms/mcp/requirements.txt</code></pre>
+<p>以下設定中的 <code>/路徑/AEC-Schedule</code> 請換成實際位置；Windows 寫成 <code>C:/Users/你/AEC-Schedule</code>，<code>python3</code> 可能要改成 <code>python</code>。輸出檔預設存在家目錄的 <code>AEC-Schedule-輸出</code> 資料夾，可用環境變數 <code>AEC_SCHEDULE_WORKDIR</code> 修改。</p>
+<h4>Claude Desktop、Cursor、Gemini CLI</h4>
+<p>設定檔位置：Claude Desktop 在「設定 → 開發者 → 編輯設定」（<code>claude_desktop_config.json</code>）；Cursor 為 <code>~/.cursor/mcp.json</code>；Gemini CLI 為 <code>~/.gemini/settings.json</code>。三者格式相同：</p>
+<pre><code>{
+  "mcpServers": {
+    "aec-schedule": {
+      "command": "python3",
+      "args": ["/路徑/AEC-Schedule/platforms/mcp/server.py"]
+    }
+  }
+}</code></pre>
+<h4>Claude Code</h4>
+<pre><code>claude mcp add aec-schedule -- python3 /路徑/AEC-Schedule/platforms/mcp/server.py</code></pre>
+<h4>VS Code（GitHub Copilot 代理模式）</h4>
+<p>用 VS Code 開啟本 repo 即可，<code>.vscode/mcp.json</code> 已設定好；在 Copilot Chat 切到「Agent」模式就會看到 aec-schedule 工具。其他專案使用時，在該專案的 <code>.vscode/mcp.json</code> 放入：</p>
+<pre><code>{
+  "servers": {
+    "aec-schedule": {
+      "type": "stdio",
+      "command": "python3",
+      "args": ["/路徑/AEC-Schedule/platforms/mcp/server.py"]
+    }
+  }
+}</code></pre>
+<h4>OpenAI Codex CLI</h4>
+<pre><code># ~/.codex/config.toml
+[mcp_servers.aec-schedule]
+command = "python3"
+args = ["/路徑/AEC-Schedule/platforms/mcp/server.py"]</code></pre>
+<h4>ChatGPT 開發者模式與其他遠端連線</h4>
+<p>ChatGPT 只能連網路上的 MCP 伺服器，所以要用 <b class="t">HTTP 模式</b> 執行，並放在有 HTTPS 的網址後面（反向代理或公司閘道）：</p>
+<pre><code>AEC_SCHEDULE_TOKEN=自訂一組長亂碼 HOST=0.0.0.0 PORT=8000 \
+  python3 platforms/mcp/server.py --http
+# MCP 端點：http://伺服器:8000/mcp</code></pre>
+<table>
+<tr><th>環境變數</th><th>用途</th></tr>
+<tr><td><code>AEC_SCHEDULE_TOKEN</code></td><td>存取權杖；設定後用戶端必須帶 <code>Authorization: Bearer &lt;權杖&gt;</code>，否則回 401</td></tr>
+<tr><td><code>HOST</code>／<code>PORT</code></td><td>監聽位址，預設 <code>127.0.0.1:8000</code></td></tr>
+<tr><td><code>ALLOWED_HOSTS</code></td><td>對外網域（逗號分隔），在反向代理後方時設定</td></tr>
+<tr><td><code>AEC_SCHEDULE_WORKDIR</code></td><td>輸出根目錄</td></tr>
+</table>
+<p>HTTP 模式自動開啟 <b class="t">沙箱</b>：工具只能讀寫輸出根目錄內的檔案。遠端用戶端沒有共用檔案系統，請用 <code>plan_schedule</code> 的 <code>csv_text</code> 和 <code>track_progress</code> 的 <code>progress_csv</code> 參數直接傳表格，再用 <code>read_result</code> 讀回結果。</p>
+<p>在 ChatGPT「設定 → 連接器 → 進階 → 開發者模式」新增連接器，網址填 <code>https://你的網域/mcp</code>。</p>
+<div class="warn"><b>安全注意</b>ChatGPT 連接器若無法帶自訂權杖，就只能不設 <code>AEC_SCHEDULE_TOKEN</code>，<b class="k">這時任何知道網址的人都能使用</b>。建議只在測試期間短暫開放，或放在公司內網。</div>
+
+<h3 id="dp-gpt">3.4 ChatGPT 自訂 GPT</h3>
+<ol class="steps">
+<li>ChatGPT →「探索 GPT」→「建立」→「設定」。</li>
+<li>名稱填「工程進度管理系統 Agent」；「指示」貼上 <code>platforms/chatgpt/GPT指令.md</code> 全文（約 3000 字，在 8000 字上限內）。</li>
+<li>解壓 <code>dist/AEC-Schedule_ChatGPT知識包.zip</code>，把 15 個檔案全部上傳到「知識」：8 個 .py 引擎檔、6 份作業指引、作業清單範本。</li>
+<li>「功能」勾選 <b class="t">程式碼直譯器與資料分析</b>（Code Interpreter）。</li>
+<li>對話開場建議：「用跨河橋梁示範排一次進度計畫」「這是本週實際進度，幫我做預警」。</li>
+</ol>
+<p>GPT 會在 ChatGPT 的沙箱中把引擎複製到 <code>/mnt/data/aec</code> 執行，產出的 Excel、XML、HTML 報告以下載連結提供。</p>
+
+<h3 id="dp-gem">3.5 Gemini Gem 與 Microsoft 365 Copilot</h3>
+<h4>Gemini Gem</h4>
+<ol class="steps">
+<li>Gemini →「Gem 管理工具」→「新增 Gem」。</li>
+<li>「指示」貼上 <code>platforms/gemini/Gem指令.md</code> 全文。</li>
+<li>「知識」上傳 <code>dist/AEC-Schedule_Gemini知識包.zip</code> 解壓後的 7 個檔案。</li>
+</ol>
+<h4>Microsoft 365 Copilot 代理程式</h4>
+<ol class="steps">
+<li>Microsoft 365 Copilot →「建立代理程式」（或 Copilot Studio）。</li>
+<li>「指示」貼上 <code>platforms/copilot/Copilot指令.md</code> 全文。</li>
+<li>把 <code>dist/AEC-Schedule_Copilot知識包.zip</code> 的檔案放到 OneDrive／SharePoint，加入「知識」。</li>
+</ol>
+<div class="note"><b>運作方式</b>這兩個平台無法執行排程引擎，所以指令中規定它們<b class="k">不准自己心算要徑</b>。它們負責資料整理、WBS 拆解與工期依據，輸出作業清單 CSV；使用者把 CSV 貼到線上模擬器的「匯入・匯出」分頁計算（見 <a href="#op-sim">4.8</a>）。需要完整功能時，Gemini 請改用 Gemini CLI＋MCP，GitHub Copilot 請改用 VS Code＋MCP。</div>
+
+<h3 id="dp-web">3.6 線上模擬器（網站託管）</h3>
+<p>模擬器是單一 HTML 檔，不需要伺服器程式。<code>platforms/web/build_site.sh</code> 會組出 <code>_site/</code>：根目錄是模擬器，<code>/reports/</code> 是三份示範報告。</p>
+<h4>GitHub Pages（已啟用）</h4>
+<p>網址：<a href="{{SITE}}">{{SITE}}</a>　示範報告：<a href="{{SITE}}reports/">{{SITE}}reports/</a></p>
+<p><code>.github/workflows/pages.yml</code> 會在 <code>main</code> 分支的模擬器、範例或網站設定有變更時自動重新發布。新 fork 的 repo 第一次使用時：</p>
+<ol class="steps">
+<li>repo「Settings → Pages → Build and deployment → Source」選 <b class="k">GitHub Actions</b>（不是 Deploy from a branch）。</li>
+<li>到「Actions」分頁，執行「發布進度模擬器到 GitHub Pages」。</li>
+</ol>
+<div class="warn"><b>注意</b>GitHub Pages 是<b class="k">公開網站</b>，任何拿到網址的人都看得到模擬器與示範報告。不要把實際專案資料放進 repo 的範例。使用者在模擬器裡輸入的資料只存在自己的瀏覽器，不會上傳。</div>
+<h4>Netlify／Vercel</h4>
+<p>匯入本 repo 即可，設定會自動讀取 <code>netlify.toml</code> 或 <code>vercel.json</code>（Vercel 的 Framework Preset 選 Other）。</p>
+<h4>公司內部伺服器</h4>
+<pre><code>bash platforms/web/build_site.sh /var/www/aec-schedule
+# 交給 IIS、Nginx 或 Apache 當靜態網站；自己電腦試用：
+cd _site &amp;&amp; python3 -m http.server 8080   # 開 http://localhost:8080</code></pre>
+<p>模擬器會從 Google Fonts 載入字型；內網連不到時改用系統字型，功能不受影響。</p>
+
+<h3 id="dp-maint">3.7 更新與維護</h3>
+<table>
+<tr><th>修改了什麼</th><th>要做的事</th></tr>
+<tr><td>規則或用詞（<code>platforms/prompts/核心指令.md</code>）</td><td>執行 <code>python3 platforms/build_packs.py</code>，重新產生各平台指令檔與知識包（會檢查 8000 字上限）；同步修改 <code>SKILL.md</code></td></tr>
+<tr><td>排程引擎（<code>scripts/</code>）</td><td>重新打包技能包、執行 <code>build_packs.py</code>；MCP 伺服器直接呼叫 repo 內的引擎，<code>git pull</code> 即更新</td></tr>
+<tr><td>模擬器（<code>simulator/index.html</code>）</td><td>推送到 <code>main</code> 後 GitHub Pages 自動發布</td></tr>
+<tr><td>本手冊</td><td>修改 <code>docs/manual/content.html</code> 後執行 <code>python3 docs/manual/build.py</code></td></tr>
+</table>
+<pre><code># 重新打包 Claude 技能包
+zip -qr -FS dist/construction-schedule-tw.skill construction-schedule-tw -x '*/__pycache__/*'</code></pre>
+</section>
+
+<!-- ======================================================== 第 4 章 -->
+<section class="chap">
+<h2 id="op"><span class="no">第 4 章</span>操作手冊</h2>
+
+<h3 id="op-quick">4.1 快速開始</h3>
+<p>用內建的跨河橋梁示範，三行指令跑完整個流程（在 <code>construction-schedule-tw/scripts</code> 資料夾執行）：</p>
+<pre><code>python3 schedule.py template 範本.xlsx
+python3 schedule.py plan 範本.xlsx --start 2027-01-04 --workdays 1-6 \
+  --contract-days 110 --indirect-cost 18 --project "跨河橋梁新建工程（120m）" --out 輸出
+python3 schedule.py track 輸出/基準計畫.json 範本.xlsx --date 2027-02-18 --out 輸出</code></pre>
+<p>在 Claude、ChatGPT 等 AI 助理裡，不用打指令，直接用一般講法即可：</p>
+<div class="chat">
+<p class="u">用跨河橋梁示範排一次進度計畫，2027 年 1 月 4 日開工，週休一日，合約 110 天。</p>
+<p class="a">總工期 103 個工作天，預計 2027-05-03 完工，比合約少 7 天。要徑是 A→B→C→D→E→N→G→H→J→K→L→M……國定假日目前沒有排除，列為待確認，請提供假日清單。</p>
+</div>
+
+<h3 id="op-s1">4.2 步驟 1：施工資料整理</h3>
+<p>把合約、圖說、工程數量表、施工計畫書等檔案放進同一個資料夾，請 Agent 整理（指令：<code>schedule.py inventory 資料夾 --out 輸出</code>）。Agent 依檔名初步分類，再逐份讀內容修正，回報三份結果：</p>
+<ul>
+<li><b class="t">資料索引表</b>：文件編號、檔名、類別、內容摘要。</li>
+<li><b class="t">缺失資訊清單</b>：六類資料哪些缺、缺了影響什麼、向誰索取。</li>
+<li><b class="t">來源追溯表</b>：每個工程量、產能、工期節點對應到哪份文件哪一頁。</li>
+</ul>
+{{img:1_資料整理|步驟 1：上傳資料後，Agent 列出資料索引表與缺失資訊清單，缺的項目標「待確認」並主動詢問}}
+<div class="tip"><b>要點</b>缺的資料先問，不要等到排程時才發現。開工日、每週工作日、國定假日一定要由使用者確認。</div>
+
+<h3 id="op-s2">4.3 步驟 2：WBS 作業拆解與工期</h3>
+<ol class="steps">
+<li>產生範本：<code>schedule.py template 作業清單.xlsx</code>（加 <code>--blank</code> 為空白範本）。</li>
+<li>依專業／區域劃分工作包，每項作業給唯一作業ID。顆粒度原則：<b class="k">一項作業 = 單一班組、單一作業面、可量測完成量</b>。</li>
+<li>填工程量、單位、班組日產能、班組數量，「工期」留空讓引擎計算；準備、驗收類直接填工期；里程碑填 0。</li>
+<li>每列都填「資料來源」。</li>
+</ol>
+{{img:2_WBS與工期計算|步驟 2–3：拆成 5 個工作包、14 項作業，逐項列出工期算式，搭接關係以紅字標示}}
+
+<h3 id="op-s3">4.4 步驟 3–5：排程與產出</h3>
+<p>設定緊前作業後執行排程：</p>
+<pre><code>python3 schedule.py plan 作業清單.xlsx --start 2027-01-04 --workdays 1-6 \
+  --holidays 假日.txt --makeup 補班日.txt --contract-days 110 \
+  --project "專案名稱" --out 輸出</code></pre>
+<table>
+<tr><th>參數</th><th>說明</th></tr>
+<tr><td><code>--start</code></td><td>開工日。<b class="k">沒提供時不排程</b>，只輸出工期計算表與待確認清單</td></tr>
+<tr><td><code>--workdays</code></td><td>每週工作日：<code>1-5</code>（週休二日）或 <code>1-6</code>（週休一日），1 = 週一</td></tr>
+<tr><td><code>--holidays</code>／<code>--makeup</code></td><td>假日、補班日：檔案路徑或逗號分隔的日期</td></tr>
+<tr><td><code>--contract-days</code></td><td>合約工期，超出時列為複核事項</td></tr>
+<tr><td><code>--method</code></td><td><code>single</code> 單時（預設）、<code>pert</code> 三時、<code>mc</code> 機率工時</td></tr>
+<tr><td><code>--runs</code></td><td>蒙地卡羅模擬次數，預設 2000</td></tr>
+<tr><td><code>--indirect-cost</code></td><td>每日間接成本，提供後才計算最低總成本工期</td></tr>
+<tr><td><code>--network</code></td><td>報告預設顯示的網路圖：<code>aon</code> 節點圖、<code>aoa</code> 箭線圖</td></tr>
+</table>
+<p>Agent 先給結論（總工期、開工與完工日、要徑、有時差的作業、待確認事項），再提供四個輸出檔。</p>
+{{img:3_要徑與計畫|步驟 4–5：總工期 103 天、預計 2027-05-03 完工，附甘特圖與 4 個產出檔}}
+{{img:5_計畫報告|進度計畫報告（HTML）：重點數字、甘特圖、網路圖切換、進階分析}}
+
+<h3 id="op-s6">4.5 步驟 6：進度追蹤與糾偏</h3>
+<ol class="steps">
+<li>在範本的「實際進度」工作表填：作業ID、實際完成量（或完成百分比）、實際開始日、實際完成日。</li>
+<li>執行：<code>schedule.py track 輸出/基準計畫.json 進度.xlsx --date 2027-02-18 --out 輸出</code>。</li>
+<li>查看預警清單與糾偏方案比較，選定方案後經現場複核再更新計畫。</li>
+</ol>
+<table>
+<tr><th>參數</th><th>說明</th></tr>
+<tr><td><code>--date</code></td><td>狀態日（必要）</td></tr>
+<tr><td><code>--warn</code>／<code>--alert</code></td><td>中度／高度預警門檻（百分點），預設 5／15</td></tr>
+<tr><td><code>--max-crew-factor</code></td><td>增派班組上限倍數，預設 2</td></tr>
+</table>
+{{img:4_進度追蹤與糾偏|步驟 6：基樁計畫 83%、實際 50%，預測總工期延到 108 天，三種糾偏方案比較}}
+{{img:6_預警報告|進度預警報告（HTML）：預警分級、累計進度曲線與預測甘特圖}}
+<div class="note"><b>示範的判讀</b>要完全追回需要 10 組班組，超過作業面合理上限，所以只以 4 組試算（104 天）；基樁後續工序已是搭接關係，「優化工序」沒有改善空間（108 天）。建議採增加班組，並檢討套管機備援。</div>
+
+<h3 id="op-sub">4.6 主計畫與子計畫</h3>
+<pre><code># 主計畫依「子計畫」欄拆分（沒有該欄時依工作包）
+python3 schedule.py split 主計畫.xlsx --start 2027-01-04 --workdays 1-6 --out 輸出/子計畫
+# 各分包商更新子計畫後合併回主計畫，再排程
+python3 schedule.py merge 子計畫_下部工程.xlsx 子計畫_上部工程.xlsx 子計畫_附屬及驗收.xlsx --out 主計畫_合併.xlsx
+python3 schedule.py plan 主計畫_合併.xlsx --start 2027-01-04 --workdays 1-6 --out 輸出</code></pre>
+<p>示範拆成下部工程、上部工程、附屬及驗收 3 個子計畫；跨子計畫的緊前作業以介面作業帶入，合併時會自動移除介面作業。</p>
+
+<h3 id="op-msp">4.7 匯入 Microsoft Project</h3>
+<ol class="steps">
+<li>Project →「檔案 → 開啟」→ 檔案類型選「XML 格式 (*.xml)」→ 選 <code>進度計畫_MSProject.xml</code>。</li>
+<li>選「以新專案方式匯入」。</li>
+<li>檢查：作業數、工期、前置作業與 Excel 相同；總工期與 HTML 報告相同。</li>
+<li>「甘特圖 → 格式」勾選「要徑作業」，比對要徑。</li>
+<li>另存為 <code>.mpp</code>。</li>
+</ol>
+<div class="tip"><b>日期對不上時</b>多半是日曆設定不同（每週工作日、假日、每日工時）。XML 已包含工作日曆與假日，請確認沒有套用其他基準日曆。</div>
+
+<h3 id="op-sim">4.8 線上進度模擬器</h3>
+<p>開啟 <a href="{{SITE}}">{{SITE}}</a>（或 Claude.ai 上的 <a href="{{ARTIFACT}}">跨河橋梁進度模擬</a>）。頁面上方是橋梁立面圖，下方有五個分頁：</p>
+<table>
+<tr><th>分頁</th><th>功能</th></tr>
+<tr><td>作業與工期</td><td>專案設定（開工日、每週工作日、合約工期、假日），編輯作業表，工期與要徑即時重算</td></tr>
+<tr><td>要徑・甘特圖・網路圖</td><td>甘特圖、節點圖／箭線圖切換、要徑計算表</td></tr>
+<tr><td>進度追蹤與糾偏</td><td>輸入實際進度，產生預警清單與三種糾偏方案</td></tr>
+<tr><td>進階分析</td><td>PERT／蒙地卡羅、里程碑、子計畫、共用資源、成本—工期</td></tr>
+<tr><td>匯入・匯出</td><td>貼上 CSV 匯入作業清單；複製 Project XML 與 CSV</td></tr>
+</table>
+<h4>施工模擬</h4>
+<p>拖動模擬日或按「播放」，橋梁依進度逐步施工，橘色為施工中的構件。右上角可切換「基準計畫」與「實際＋預測」。</p>
+{{img:7_模擬器_施工中|基準計畫第 62 工作日：預力梁吊裝中}}
+{{img:8_模擬器_預測完工|「實際＋預測」模式：依 2/18 實際進度，預測第 108 工作日完工}}
+<h4>編輯作業</h4>
+{{img:10_模擬器_作業編輯|作業表：修改工程量、產能、班組或緊前作業，工期與要徑即時重算}}
+<h4>追蹤與糾偏</h4>
+{{img:9_模擬器_追蹤與糾偏|預警清單與三種糾偏方案的總工期比較}}
+<h4>匯入作業清單</h4>
+<ol class="steps">
+<li>到「匯入・匯出」分頁，把 CSV 或從 Excel 複製的表格貼進文字框（第一列為欄名，必要欄位：作業ID、作業名稱）。</li>
+<li>按「取代目前作業清單」。</li>
+<li>到「作業與工期」分頁設定開工日、每週工作日與假日，檢查待確認事項。</li>
+</ol>
+{{img:17_匯入作業|匯入作業清單：貼上 CSV 後按「取代目前作業清單」，按「復原」可還原}}
+<div class="warn"><b>注意</b>作業ID 重複時會拒絕匯入；缺工程量或產能的作業會標「待確認」並暫停排程。上方橋梁動畫<b class="k">只適用跨河橋梁示範</b>，匯入其他工程時請以甘特圖與網路圖為準。</div>
+<h4>匯出到 Project</h4>
+<p>網頁不能直接下載檔案，所以改用複製：按「複製 XML」，貼到文字檔並存成 <code>.xml</code>，再用 Project 開啟。</p>
+{{img:18_匯出XML|匯出：複製 Microsoft Project XML（依子計畫→工作包分層）}}
+<h4>手機版</h4>
+{{img:11_模擬器_手機!|手機寬度的畫面，所有功能都可操作}}
+<div class="tip"><b>資料保存</b>在模擬器修改的資料只存在自己的瀏覽器（localStorage），換電腦或換瀏覽器就看不到，也不會同步給其他人。按「還原示範資料」可回到橋梁範例。</div>
+
+<h3 id="op-chat">4.9 對話範例</h3>
+<p>在 AI 助理中可以這樣下指令：</p>
+<table>
+<tr><th>情境</th><th>說法範例</th></tr>
+<tr><td>整理資料</td><td>「這個資料夾是 OO 橋的契約和圖說，幫我整理資料索引，列出還缺什麼」</td></tr>
+<tr><td>拆解作業</td><td>「依施工計畫書第 3 章把工程拆成 WBS 作業清單」</td></tr>
+<tr><td>排程</td><td>「5 月 3 日開工，週休一日，扣除國定假日，排出進度計畫並產出 Project 檔」</td></tr>
+<tr><td>網路圖</td><td>「報告預設顯示箭線圖」</td></tr>
+<tr><td>機率</td><td>「用三時估計算 110 天內完工的機率」</td></tr>
+<tr><td>資源</td><td>「履帶吊車只有 2 台，看哪些作業可以錯開」</td></tr>
+<tr><td>成本</td><td>「每日間接成本 18 萬，找出總成本最低的工期」</td></tr>
+<tr><td>追蹤</td><td>「這是 2 月 18 日的實際進度，幫我做預警和糾偏建議」</td></tr>
+<tr><td>子計畫</td><td>「依子計畫欄拆給三個分包商」「把這三份子計畫合併回主計畫」</td></tr>
+</table>
+</section>
+
+<!-- ======================================================== 第 5 章 -->
+<section class="chap">
+<h2 id="faq"><span class="no">第 5 章</span>疑難排解</h2>
+<h3 id="faq-plan">5.1 排程相關</h3>
+<table>
+<tr><th>狀況</th><th>原因與處理</th></tr>
+<tr><td>Agent 不肯排程，只給待確認清單</td><td>缺開工日、工程量、產能或班組數。補齊後重新執行；這是設計上的保護，<b class="k">不會用假設值繼續算</b></td></tr>
+<tr><td>出現「循環依賴」錯誤</td><td>緊前作業形成閉環（A→B→C→A）。依錯誤訊息列出的作業檢查邏輯</td></tr>
+<tr><td>提示有多個起點或終點</td><td>有作業沒有緊前或緊後作業。補上邏輯，或加一個「開工」「完工」里程碑</td></tr>
+<tr><td>填入工期與計算值不一致</td><td>同時填了工期與工程量、產能。確認以哪個為準，刪除另一個</td></tr>
+<tr><td>無法解析緊前作業</td><td>寫法錯誤。正確範例：<code>B</code>、<code>C,D</code>、<code>C SS+6</code>、<code>F FS+7</code></td></tr>
+<tr><td>沒有成本最低工期</td><td>未提供每日間接成本（<code>--indirect-cost</code>），只會算最短工期</td></tr>
+<tr><td>沒有機率分析</td><td>三時欄位未填，或不符合「樂觀 ≤ 最可能 ≤ 悲觀」</td></tr>
+<tr><td>Project 的日期與報告不同</td><td>日曆設定不同，見 <a href="#op-msp">4.7</a></td></tr>
+</table>
+<h3 id="faq-deploy">5.2 部署相關</h3>
+<table>
+<tr><th>狀況</th><th>原因與處理</th></tr>
+<tr><td>AI 助理看不到 aec-schedule 工具</td><td>設定檔路徑錯誤，或 Python 找不到 <code>mcp</code> 套件。先在終端機執行 <code>python3 platforms/mcp/server.py</code> 確認沒有錯誤，修改設定後重新啟動 AI 助理</td></tr>
+<tr><td>HTTP 模式回 401</td><td>用戶端沒帶 <code>Authorization: Bearer</code> 權杖，或權杖不符</td></tr>
+<tr><td>工具回「沙箱模式只能存取…」</td><td>HTTP 模式只能讀寫輸出根目錄內的檔案。改用 <code>csv_text</code> 參數，或把檔案放進輸出根目錄</td></tr>
+<tr><td>GPT 說找不到引擎檔案</td><td>知識檔未上傳完整，或沒開啟 Code Interpreter</td></tr>
+<tr><td>GitHub Pages 顯示 README 而不是模擬器</td><td>Pages 的 Source 是「Deploy from a branch」。改成「GitHub Actions」並重新執行發布流程</td></tr>
+<tr><td>模擬器字型與截圖不同</td><td>連不到 Google Fonts，改用系統字型，功能不受影響</td></tr>
+</table>
+</section>
+
+<!-- ======================================================== 第 6 章 -->
+<section class="chap">
+<h2 id="ap"><span class="no">第 6 章</span>附錄</h2>
+<h3 id="ap-cmd">6.1 指令總表</h3>
+<table>
+<tr><th>指令</th><th>用途</th><th>主要參數</th></tr>
+<tr><td><code>template</code></td><td>產生作業清單範本</td><td><code>輸出檔</code>、<code>--blank</code></td></tr>
+<tr><td><code>inventory</code></td><td>資料索引表與缺失清單</td><td><code>資料夾</code>、<code>--out</code></td></tr>
+<tr><td><code>plan</code></td><td>排程與進階分析</td><td><code>--start --workdays --holidays --makeup --contract-days --project --method --runs --indirect-cost --network --out</code></td></tr>
+<tr><td><code>track</code></td><td>進度追蹤與糾偏</td><td><code>基準計畫.json 進度檔 --date --warn --alert --max-crew-factor --out</code></td></tr>
+<tr><td><code>split</code></td><td>主計畫拆子計畫</td><td><code>--start --workdays --method --out</code></td></tr>
+<tr><td><code>merge</code></td><td>子計畫合併</td><td><code>檔案… --out</code></td></tr>
+</table>
+<h3 id="ap-terms">6.2 名詞對照</h3>
+<table>
+<tr><th>本系統用詞</th><th>其他常見說法</th><th>說明</th></tr>
+<tr><td><b class="t">作業</b></td><td>任務、工項、activity</td><td>由單一班組在單一作業面完成的施工項目</td></tr>
+<tr><td><b class="t">要徑</b></td><td>關鍵線路、關鍵路徑、critical path</td><td>總時差為 0 的作業鏈，決定總工期</td></tr>
+<tr><td><b class="t">甘特圖</b></td><td>橫道圖、bar chart</td><td>以橫條表示作業時間的圖</td></tr>
+<tr><td><b class="t">節點圖(AON／PDM)</b></td><td>單代號網路圖</td><td>作業在節點上</td></tr>
+<tr><td><b class="t">箭線圖(AOA／ADM)</b></td><td>雙代號網路圖</td><td>作業在箭線上</td></tr>
+<tr><td><b class="t">緊前作業</b></td><td>前置作業、predecessor</td><td>Project 中稱「前置作業」</td></tr>
+<tr><td><b class="t">總時差（TF）</b></td><td>浮時、total float</td><td>不影響總工期可延誤的天數</td></tr>
+<tr><td><b class="t">搭接</b></td><td>lag、延時</td><td>關係上的時間差，例如 <code>SS+6</code></td></tr>
+<tr><td><b class="t">介面作業</b></td><td>interface activity</td><td>子計畫中代表其他子計畫緊前作業的佔位作業</td></tr>
+</table>
+<h3 id="ap-status">6.3 驗證狀態與限制</h3>
+<table>
+<tr><th>項目</th><th>狀態</th></tr>
+<tr><td>排程引擎（橋梁示範各項數字）</td><td>已驗證，逐項人工核對</td></tr>
+<tr><td>線上模擬器（桌機與手機寬度）</td><td>已在瀏覽器實測，無錯誤；GitHub Pages 已發布</td></tr>
+<tr><td>MCP 伺服器（stdio 與 HTTP、權杖、沙箱）</td><td>已用 MCP 官方用戶端測試（SDK 1.30 與 2.3）</td></tr>
+<tr><td>ChatGPT 知識包</td><td>已在模擬的 <code>/mnt/data</code> 環境照 GPT 指令執行</td></tr>
+<tr><td>Microsoft Project XML</td><td><b class="k">只確認過格式正確</b>，尚未在 Project 中實際開啟</td></tr>
+<tr><td>Claude Desktop、Cursor、VS Code、Gemini、Copilot、ChatGPT 實機設定</td><td><b class="k">未實機測試</b>，依各平台文件撰寫；平台改版時以官方說明為準</td></tr>
+</table>
+<div class="warn"><b>重要限制</b>示範案例的產能、班組數、成本、三時工期與機具數量都是<b class="k">為操作練習設定的假設值</b>，不是實際工程數據；示範沒有排除國定假日。實際專案請依契約與設計文件填寫，排程結果須經專業人員複核。</div>
+</section>

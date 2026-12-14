@@ -22,6 +22,10 @@
 
 原則：沒有依據的資料一律標記「待確認」，不自行補造工程量、產能或開工日期。
 
+## 使用手冊
+
+《工程進度管理系統 Agent 設計、部署及操作手冊》：`docs/工程進度管理系統Agent手冊.html`（單一 HTML 檔，圖片內嵌，可離線開啟），線上版 https://cschangtw.github.io/AEC-Schedule/manual.html 。手冊原稿在 `docs/manual/`，修改後執行 `python3 docs/manual/build.py` 重新產生。
+
 ## 部署到其他平台
 
 | 平台 | 怎麼用 |
