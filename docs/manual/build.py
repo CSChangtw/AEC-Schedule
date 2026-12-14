@@ -68,8 +68,33 @@ def figure(m: re.Match) -> str:
 BODY = (HERE / "content.html").read_text(encoding="utf-8")
 
 
+def number(body: str) -> str:
+    """h2 編為「第 N 章」、h3 編為「N.M」，並把 <a href="#id">§…</a> 換成對應編號。"""
+    nums, ch, sec = {}, 0, 0
+
+    def h2(m):
+        nonlocal ch, sec
+        ch, sec = ch + 1, 0
+        nums[m.group(1)] = f"第 {ch} 章"
+        return f'<h2 id="{m.group(1)}"><span class="no">第 {ch} 章</span>'
+
+    def h3(m):
+        nonlocal sec
+        sec += 1
+        nums[m.group(1)] = f"{ch}.{sec}"
+        return f'<h3 id="{m.group(1)}">{ch}.{sec} '
+
+    body = re.sub(r'<(h[23]) id="([^"]+)">', lambda m: (h2 if m.group(1) == "h2" else h3)(
+        type("M", (), {"group": lambda self, i, g=m.group(2): g})()), body)
+    missing = set(re.findall(r'<a href="#([^"]+)">§', body)) - set(nums)
+    if missing:
+        raise SystemExit(f"交互參照找不到章節：{missing}")
+    return re.sub(r'<a href="#([^"]+)">§', lambda m: f'<a href="#{m.group(1)}">{nums[m.group(1)]}', body)
+
+
 def build() -> None:
-    body = re.sub(r"\{\{img:([^|}]+)\|([^}]+)\}\}", figure, BODY)
+    body = number(BODY)
+    body = re.sub(r"\{\{img:([^|}]+)\|([^}]+)\}\}", figure, body)
     # 目錄：依 h2／h3 的 id 產生
     toc, open_sub = [], False
     for lv, hid, title in re.findall(r'<h([23]) id="([^"]+)"[^>]*>(.*?)</h\1>', body):

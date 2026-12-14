@@ -131,3 +131,50 @@ def deploy_choice():
 
 
 ALL = {"架構圖": architecture, "流程圖": workflow, "資料流": dataflow, "平台選擇": deploy_choice}
+
+
+def design_process():
+    b = label(30, 36, "設計方法：需求 → 決策 → 實作 → 驗證，依回饋反覆迭代", 18, INK, 700, "start")
+    st = [("需求分析", "10 張圖卡\n拆出功能與規則"), ("設計決策", "架構、演算法\n用詞、資料原則"),
+          ("實作", "排程引擎\n技能指令・模擬器"), ("驗證", "人工核算\n瀏覽器・用戶端測試"),
+          ("交付", "技能包・報告\nGitHub・網站")]
+    for i, (t, s) in enumerate(st):
+        x = 20 + i * 196
+        hot = t == "驗證"
+        b += f'<rect x="{x}" y="64" width="170" height="104" rx="10" fill="{"#fff4ee" if hot else "#fff"}" stroke="{RED if hot else LINE}" stroke-width="1.6"/>'
+        b += label(x + 85, 98, t, 16, RED if hot else INK, 700)
+        for j, ln in enumerate(s.split("\n")):
+            b += label(x + 85, 124 + j * 19, ln, 12.5)
+        if i < 4:
+            b += arrow(x + 172, 116, x + 194, 116)
+    b += f'<path d="M{20 + 3 * 196 + 85} 170 C {20 + 3 * 196 + 85} 226, {20 + 1 * 196 + 85} 226, {20 + 1 * 196 + 85} 172" fill="none" stroke="{ORANGE}" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ar)"/>'
+    b += label(20 + 2 * 196 + 85, 196, "發現錯誤或使用者回饋 → 修正設計", 12.5, "#b35d10", 700)
+    b += f'<path d="M{20 + 4 * 196 + 85} 170 C {20 + 4 * 196 + 85} 262, {20 + 85} 262, {20 + 85} 172" fill="none" stroke="{BLUE}" stroke-width="1.4" stroke-dasharray="2 4" marker-end="url(#ar)"/>'
+    b += label(20 + 2 * 196 + 85, 276, "新需求（範例、用詞、進階功能、多平台、手冊）→ 下一輪迭代", 12.5, BLUE, 700)
+    return _svg(1000, 296, b)
+
+
+def modules():
+    b = label(30, 36, "排程引擎模組相依（箭頭：呼叫方向）", 18, INK, 700, "start")
+    b += box(390, 60, 220, 58, "schedule.py", "命令列入口・六個子指令", "#fff4ee", RED, RED, 16)
+    mids = [("core.py", "資料讀取・日曆・CPM"), ("analysis.py", "里程碑・資源・成本・機率"),
+            ("aoa.py", "箭線圖轉換"), ("subplans.py", "拆分・合併"), ("tracking.py", "追蹤・預警・糾偏")]
+    xs = [20, 215, 410, 605, 800]
+    for (t, sub), x in zip(mids, xs):
+        b += box(x, 170, 180, 58, t, sub, "#fff", LINE, INK, 15)
+        b += arrow(500, 120, x + 90, 168)
+    b += f'<line x1="{xs[0] + 90}" y1="246" x2="{xs[4] + 90}" y2="246" stroke="{LINE}" stroke-width="1.4"/>'
+    for x in xs:
+        b += f'<line x1="{x + 90}" y1="230" x2="{x + 90}" y2="246" stroke="{LINE}" stroke-width="1.4"/>'
+    b += label(500, 264, "皆以 core.py 的 Task／Link／WorkCalendar 為共同資料結構", 12, MUTE, 400)
+    b += box(20, 296, 170, 58, "openpyxl", "唯一外部套件", "#f3efe7", LINE, MUTE, 14)
+    b += box(250, 296, 200, 58, "exporters.py", "Excel・XML・HTML", "#fff", LINE, INK, 15)
+    b += box(510, 296, 210, 58, "exporters_adv.py", "進階分析的表與圖", "#fff", LINE, INK, 15)
+    b += f'<path d="M390 89 L205 89 L205 280 L300 280 L300 294" fill="none" stroke="{MUTE}" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ar)"/>'
+    b += label(212, 150, "輸出", 12, MUTE, 700, "start")
+    b += arrow(452, 325, 508, 325)
+    b += box(780, 296, 200, 58, "MCP 伺服器", "以子行程呼叫 schedule.py", "#eef2fd", BLUE, BLUE, 14)
+    return _svg(1000, 376, b)
+
+
+ALL.update({"設計方法": design_process, "模組": modules})
