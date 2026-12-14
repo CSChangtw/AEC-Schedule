@@ -235,7 +235,7 @@ def html_sections(tasks: list[Task], cal: WorkCalendar, total: int, meta: dict, 
                          (m["總時差"], "num"), E(" → ".join(m["要徑"]))])
         out.append("<h2>里程碑工期與要徑</h2>" + TABLE.format(
             _th(["ID", "里程碑", "#累計工期", "預計日期", "目標日期", "#餘裕", "狀態", "#總時差", "里程碑要徑（控制其日期的作業鏈）"]) + rows,
-            '<p class="note">累計工期＝自開工至里程碑的工作日數；餘裕＝目標日的工作日序號 − 累計工期。里程碑要徑由里程碑往回追溯「時間被卡住」的緊前作業，'
+            '<p class="note">累計工期＝自開工至里程碑的工作日數；餘裕＝目標日的工作日序號 − 累計工期。里程碑要徑由里程碑往回追溯「時間被卡住」的先行作業，'
             '縮短這條鏈上的作業才能讓里程碑提前；整體總時差可能因後續要徑而與餘裕不同。</p>'))
         late = [m for m in ms if m["餘裕"] is not None and m["餘裕"] < 0]
         cards.append(f'<div class="card"><b>{len(ms)}</b><span>個里程碑{"（" + str(len(late)) + " 個落後）" if late else "（全部符合目標）" if any(m["目標日期"] for m in ms) else ""}</span></div>')
@@ -244,9 +244,9 @@ def html_sections(tasks: list[Task], cal: WorkCalendar, total: int, meta: dict, 
         rows = "".join(_tr([E(s["子計畫"]), (s["作業數"], "num"), s["開始"].isoformat(), s["完成"].isoformat(), (s["工期"], "num"),
                             E(s["要徑作業"]), E(s["介面"])]) for s in subs)
         out.append("<h2>主計畫與子計畫</h2>" + TABLE.format(
-            _th(["子計畫", "#作業數", "開始", "完成", "#跨度", "要徑作業", "跨子計畫介面（緊前→作業）"]) + rows,
+            _th(["子計畫", "#作業數", "開始", "完成", "#跨度", "要徑作業", "跨子計畫介面（先行→作業）"]) + rows,
             '<p class="note">以 <code>schedule.py split</code> 可把主計畫拆成各子計畫檔（介面作業以主計畫日期作為最早開始日）；'
-            '以 <code>schedule.py merge</code> 可把多個子計畫合併回主計畫，介面作業會自動去除並接回真正的緊前作業。</p>'))
+            '以 <code>schedule.py merge</code> 可把多個子計畫合併回主計畫，介面作業會自動去除並接回真正的先行作業。</p>'))
     r = adv.get("res")
     if r:
         charts = ""

@@ -53,7 +53,7 @@ def write_plan_xlsx(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
     ws["A1"].font = Font(bold=True, size=16)
     rows = [
         ("作業數", len(tasks)),
-        ("工作包數", len({t.package for t in tasks if t.package}) or "—"),
+        ("工項類別數", len({t.package for t in tasks if t.package}) or "—"),
         ("開工日期", cal.start.isoformat()),
         ("工作日設定", meta.get("workdays_label", "")),
         ("排除假日數", len(cal.holidays)),
@@ -74,8 +74,8 @@ def write_plan_xlsx(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
 
     # 2. WBS 作業清單
     ws = wb.create_sheet("WBS作業清單")
-    table(ws, ["作業ID", "WBS編碼", "工作包", "作業名稱", "作業描述", "單位", "工程量",
-               "緊前作業", "作業要求", "資料來源"],
+    table(ws, ["作業ID", "WBS編碼", "工項類別", "作業名稱", "作業描述", "單位", "工程量",
+               "先行作業", "作業要求", "資料來源"],
           [[t.id, t.wbs, t.package, t.name, t.desc, t.unit,
             t.qty if t.qty is not None else ("—" if not t.unit else PENDING),
             ",".join(l.label() for l in t.preds) or "—", t.requirement, t.source or PENDING]
@@ -102,7 +102,7 @@ def write_plan_xlsx(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
     if sched:
         # 4. 進度計算表（CPM）
         ws = wb.create_sheet("要徑計算")
-        hdr = ["作業ID", "作業名稱", "工期", "緊前作業", "ES", "EF", "LS", "LF", "TF總時差",
+        hdr = ["作業ID", "作業名稱", "工期", "先行作業", "ES", "EF", "LS", "LF", "TF總時差",
                "FF自由時差", "開始日期", "完成日期", "要徑作業"]
         rows = []
         for t in sorted(tasks, key=lambda x: (x.es, x.ef)):
@@ -215,7 +215,7 @@ def write_plan_xlsx(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
 def write_msp_xml(path: Path, tasks: list[Task], cal: WorkCalendar, meta: dict) -> None:
     """輸出 Microsoft Project 可直接開啟的 XML（MSPDI）。
 
-    依工作包建立摘要作業；關係類型代碼：0=FF,1=FS,2=SF,3=SS。
+    依工項類別建立摘要作業；關係類型代碼：0=FF,1=FS,2=SF,3=SS。
     搭接單位為 1/10 分鐘（1 工作日＝8 小時＝4800）。
     """
     type_code = {"FF": 0, "FS": 1, "SF": 2, "SS": 3}
@@ -297,7 +297,7 @@ def write_msp_xml(path: Path, tasks: list[Task], cal: WorkCalendar, meta: dict) 
         next_uid += 1
 
     def group(members, keys, level, prefix):
-        """依 keys（子計畫 → 工作包）逐層產生摘要作業。"""
+        """依 keys（子計畫 → 工項類別）逐層產生摘要作業。"""
         if not keys:
             for k, t in enumerate(members, 1):
                 leaf(t, level, f"{prefix}{k}")
@@ -529,7 +529,7 @@ def write_plan_html(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
 <div class="cards">
 <div class="card"><b>{len(tasks)}</b><span>項施工作業</span></div>
 <div class="card"><b>{total}</b><span>個工作日（總工期）</span></div>
-<div class="card"><b>{pkgs or '—'}</b><span>個工作包</span></div>
+<div class="card"><b>{pkgs or '—'}</b><span>個工項類別</span></div>
 <div class="card"><b>{cal.day(max(total - 1, 0)).isoformat()}</b><span>預計完工日</span></div>
 <div class="card wide"><b>{html.escape('；'.join('-'.join(c) for c in chains))}</b><span>要徑</span></div>
 {adv_cards}</div>
@@ -546,7 +546,7 @@ def write_plan_html(path: Path, tasks: list[Task], cal: WorkCalendar, total: int
 document.querySelectorAll('[data-net]').forEach(x=>x.setAttribute('aria-selected',x===b));
 document.querySelectorAll('.net').forEach(p=>p.hidden=p.id!=='net-'+b.dataset.net)}}))</script>
 {adv_html}
-<h2>要徑計算表</h2><div class="panel"><table><tr><th>ID</th><th>施工作業</th><th class="num">工期</th><th>緊前</th><th class="num">ES</th><th class="num">EF</th><th class="num">LS</th><th class="num">LF</th><th class="num">TF</th><th class="num">FF</th><th>開始</th><th>完成</th><th></th></tr>{''.join(rows)}</table></div>
+<h2>要徑計算表</h2><div class="panel"><table><tr><th>ID</th><th>施工作業</th><th class="num">工期</th><th>先行</th><th class="num">ES</th><th class="num">EF</th><th class="num">LS</th><th class="num">LF</th><th class="num">TF</th><th class="num">FF</th><th>開始</th><th>完成</th><th></th></tr>{''.join(rows)}</table></div>
 <h2>工期計算依據（{html.escape(meta.get('method_zh', '單時估計'))}）</h2><div class="panel"><table><tr><th>ID</th><th>作業</th><th>計算式</th><th>資料來源</th></tr>{dur_rows}</table></div>
 <h2>待確認與複核事項</h2><div class="panel"><table><tr><th>作業</th><th>欄位</th><th>問題</th><th>等級</th></tr>{iss}</table>
 <p class="note">沒有明確依據的資料一律標記「待確認」，不自行補造工程量、產能或開工日期。</p></div>

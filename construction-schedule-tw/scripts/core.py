@@ -1,6 +1,6 @@
 """工程進度規劃助理：核心計算模組。
 
-負責：讀取作業表、解析緊前關係、計算工期、CPM（ES/EF/LS/LF/TF/FF）、
+負責：讀取作業表、解析先行關係、計算工期、CPM（ES/EF/LS/LF/TF/FF）、
 工作日曆換算。所有缺漏資料一律標記「待確認」，不自行補造。
 """
 from __future__ import annotations
@@ -21,14 +21,14 @@ COLUMNS = {
     "id": ["作業ID", "ID", "編號", "作業編號", "任務ID", "任務編號"],
     "name": ["作業名稱", "施工作業", "名稱", "任務名稱", "施工任務"],
     "wbs": ["WBS編碼", "WBS", "作業編碼", "任務編碼"],
-    "package": ["工作包", "分項", "工作包名稱"],
+    "package": ["工項類別", "分項", "工項類別名稱", "工作包", "工作包名稱"],
     "desc": ["作業描述", "任務描述", "工作內容", "描述"],
     "unit": ["單位"],
     "qty": ["工程量", "數量"],
     "rate": ["班組日產能", "日產能", "產能"],
     "crews": ["班組數量", "班組數", "班組"],
     "duration": ["工期", "工期(工作天)", "工期（工作天）", "工作天"],
-    "preds": ["緊前作業", "前置作業", "緊前任務", "前置任務"],
+    "preds": ["先行作業", "前置作業", "緊前作業", "緊前任務", "前置任務"],
     "requirement": ["作業要求", "任務要求", "品質要求", "驗收要求"],
     "source": ["資料來源", "來源", "依據"],
     "note": ["備註", "說明"],
@@ -198,7 +198,7 @@ def parse_preds(text) -> list[Link]:
             continue
         m = _PRED_RE.match(part)
         if not m:
-            raise ScheduleError(f"無法解析緊前作業「{part}」（格式例：B、C,D、B SS+2、C FF-1）")
+            raise ScheduleError(f"無法解析先行作業「{part}」（格式例：B、C,D、B SS+2、C FF-1）")
         links.append(
             Link(
                 pred=m.group("id"),
@@ -405,9 +405,9 @@ def topo_order(tasks: list[Task]) -> list[Task]:
     for t in tasks:
         for l in t.preds:
             if l.pred not in by_id:
-                raise ScheduleError(f"作業 {t.id} 的緊前作業 {l.pred} 不存在")
+                raise ScheduleError(f"作業 {t.id} 的先行作業 {l.pred} 不存在")
             if l.pred == t.id:
-                raise ScheduleError(f"作業 {t.id} 不能以自己為緊前作業")
+                raise ScheduleError(f"作業 {t.id} 不能以自己為先行作業")
     indeg = {t.id: len({l.pred for l in t.preds}) for t in tasks}
     succ: dict[str, list[str]] = {t.id: [] for t in tasks}
     for t in tasks:
@@ -437,12 +437,12 @@ def logic_checks(tasks: list[Task]) -> list[dict]:
     starts = [t for t in tasks if not t.preds]
     ends = [t for t in tasks if t.id not in has_succ]
     if len(starts) > 1:
-        issues.append({"作業ID": "、".join(t.id for t in starts), "作業名稱": "", "欄位": "緊前作業",
-                       "問題": f"有 {len(starts)} 個作業沒有緊前作業（多個起點），請確認是否遺漏邏輯",
+        issues.append({"作業ID": "、".join(t.id for t in starts), "作業名稱": "", "欄位": "先行作業",
+                       "問題": f"有 {len(starts)} 個作業沒有先行作業（多個起點），請確認是否遺漏邏輯",
                        "等級": "複核"})
     if len(ends) > 1:
-        issues.append({"作業ID": "、".join(t.id for t in ends), "作業名稱": "", "欄位": "緊後作業",
-                       "問題": f"有 {len(ends)} 個作業沒有緊後作業（多個終點），建議接到竣工/移交里程碑",
+        issues.append({"作業ID": "、".join(t.id for t in ends), "作業名稱": "", "欄位": "後續作業",
+                       "問題": f"有 {len(ends)} 個作業沒有後續作業（多個終點），建議接到竣工/移交里程碑",
                        "等級": "複核"})
     return issues
 

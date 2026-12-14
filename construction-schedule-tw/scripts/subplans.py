@@ -1,7 +1,7 @@
 """主（母）計畫與次（子）計畫：拆分與合併。
 
-拆分：依「子計畫」欄（未填則依「工作包」）把主計畫拆成多個子計畫檔。
-  子計畫中引用其他子計畫的緊前作業，會以「介面作業」帶入：
+拆分：依「子計畫」欄（未填則依「工項類別」）把主計畫拆成多個子計畫檔。
+  子計畫中引用其他子計畫的先行作業，會以「介面作業」帶入：
   ID 寫成「子計畫代碼.作業ID」，工期與主計畫相同、最早開始日＝主計畫排定的開始日，
   備註標示「介面作業（由主計畫提供，唯讀）」，因此子計畫可獨立排程且日期與主計畫一致。
 合併：讀入多個子計畫檔，刪除介面作業，把「代碼.ID」的跨計畫引用接回對應作業；
@@ -14,12 +14,12 @@ from pathlib import Path
 
 from core import COLUMNS, PENDING, ScheduleError, _get, _norm, read_rows
 
-HEADERS = ["作業ID", "子計畫", "WBS編碼", "工作包", "作業名稱", "作業描述", "單位", "工程量", "班組日產能",
-           "班組數量", "工期", "緊前作業", "最早開始日", "目標日期", "資源", "直接成本", "趕工工期", "趕工成本",
+HEADERS = ["作業ID", "子計畫", "WBS編碼", "工項類別", "作業名稱", "作業描述", "單位", "工程量", "班組日產能",
+           "班組數量", "工期", "先行作業", "最早開始日", "目標日期", "資源", "直接成本", "趕工工期", "趕工成本",
            "樂觀工期", "最可能工期", "悲觀工期", "作業要求", "資料來源", "備註"]
-KEYS = {"作業ID": "id", "子計畫": "sub", "WBS編碼": "wbs", "工作包": "package", "作業名稱": "name",
+KEYS = {"作業ID": "id", "子計畫": "sub", "WBS編碼": "wbs", "工項類別": "package", "作業名稱": "name",
         "作業描述": "desc", "單位": "unit", "工程量": "qty", "班組日產能": "rate", "班組數量": "crews",
-        "工期": "duration", "緊前作業": "preds", "最早開始日": "snet", "目標日期": "target", "資源": "res",
+        "工期": "duration", "先行作業": "preds", "最早開始日": "snet", "目標日期": "target", "資源": "res",
         "直接成本": "cost", "趕工工期": "crash_dur", "趕工成本": "crash_cost", "樂觀工期": "opt",
         "最可能工期": "likely", "悲觀工期": "pess", "作業要求": "requirement", "資料來源": "source", "備註": "note"}
 IFACE = "介面作業（由主計畫提供，唯讀）"
@@ -51,7 +51,7 @@ _ID_RE = re.compile(r"^([^\s:：+\-]+?)(\s*[:：]?\s*(FS|SS|FF|SF)?\s*([+\-]\s*\
 def _ref(part):
     m = _ID_RE.match(part)
     if not m:
-        raise ScheduleError(f"無法解析緊前作業「{part}」")
+        raise ScheduleError(f"無法解析先行作業「{part}」")
     return m.group(1), m.group(2)
 
 
@@ -103,7 +103,7 @@ def split(master_path, tasks, cal, outdir: Path):
     sched = {t.id: t for t in tasks}
     group = {}
     for r in rows:
-        group[r["作業ID"]] = _code(r["子計畫"] or r["工作包"] or "主計畫")
+        group[r["作業ID"]] = _code(r["子計畫"] or r["工項類別"] or "主計畫")
     caps = _caps_rows(master_path)
     outdir.mkdir(parents=True, exist_ok=True)
     summary = []
@@ -113,7 +113,7 @@ def split(master_path, tasks, cal, outdir: Path):
         for r in local:
             r["子計畫"] = code
             new = []
-            for part in _split_preds(r["緊前作業"]):
+            for part in _split_preds(r["先行作業"]):
                 pid, rest = _ref(part)
                 if pid in group and group[pid] != code:
                     xid = f"{group[pid]}.{pid}"
@@ -121,11 +121,11 @@ def split(master_path, tasks, cal, outdir: Path):
                     new.append(xid + rest)
                 else:
                     new.append(part)
-            r["緊前作業"] = ", ".join(new)
+            r["先行作業"] = ", ".join(new)
         extra = []
         for pid, xid in iface.items():
             src, t = by_row[pid], sched[pid]
-            extra.append({"作業ID": xid, "子計畫": group[pid], "工作包": src["工作包"],
+            extra.append({"作業ID": xid, "子計畫": group[pid], "工項類別": src["工項類別"],
                           "作業名稱": f"【介面】{src['作業名稱']}", "工期": t.duration,
                           "最早開始日": cal.start_date(t).isoformat() if t.duration else cal.day(t.es).isoformat(),
                           "資料來源": f"主計畫 {pid}", "備註": IFACE})
@@ -170,7 +170,7 @@ def merge(paths, out_path: Path):
             r["子計畫"] = code
             r["作業ID"] = newid(code, r["作業ID"])
             new = []
-            for part in _split_preds(r["緊前作業"]):
+            for part in _split_preds(r["先行作業"]):
                 pid, rest = _ref(part)
                 if "." in pid:
                     c2, t2 = pid.split(".", 1)
@@ -178,9 +178,9 @@ def merge(paths, out_path: Path):
                 else:
                     ref = newid(code, pid)
                 if ref not in known:
-                    issues.append(f"{r['作業ID']} 的緊前作業 {pid} 在合併後找不到對應作業")
+                    issues.append(f"{r['作業ID']} 的先行作業 {pid} 在合併後找不到對應作業")
                 new.append(ref + rest)
-            r["緊前作業"] = ", ".join(new)
+            r["先行作業"] = ", ".join(new)
             merged.append(r)
     _write(out_path, merged, list(caps.values()))
     return {"plans": [c for c, _, _ in plans], "tasks": len(merged), "prefixed": clash, "issues": issues}

@@ -21,7 +21,7 @@ def _tight(t: Task, p: Task, l) -> bool:
 # ================================================================ 里程碑
 
 def driving_path(tasks: list[Task], tid: str) -> list[str]:
-    """由某作業往回追溯「控制其時間」的緊前作業鏈（里程碑要徑）。"""
+    """由某作業往回追溯「控制其時間」的先行作業鏈（里程碑要徑）。"""
     by = {t.id: t for t in tasks}
     path = [tid]
     cur = by[tid]

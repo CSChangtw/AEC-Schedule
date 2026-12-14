@@ -29,7 +29,7 @@
 <table>
 <tr><th>步驟</th><th>做什麼</th><th>交付物</th></tr>
 <tr><td>1 施工資料整理</td><td>收集與分類資料，找出缺漏</td><td>資料索引表、缺失資訊清單、來源追溯表</td></tr>
-<tr><td>2 WBS 作業拆解</td><td>依專業／區域拆成工作包，每項作業給唯一 <b class="t">作業ID</b></td><td>WBS 作業清單</td></tr>
+<tr><td>2 WBS 作業拆解</td><td>依專業／區域劃分工項類別，每項作業給唯一 <b class="t">作業ID</b></td><td>WBS 作業清單</td></tr>
 <tr><td>3 工期計算</td><td>工期 = 工程量 ÷（班組日產能 × 班組數量）</td><td>工期計算表</td></tr>
 <tr><td>4 邏輯關係與要徑</td><td><b class="t">FS／SS／FF／SF</b> 與搭接，用 <b class="t">要徑法（CPM）</b>計算</td><td>要徑計算表、總工期</td></tr>
 <tr><td>5 甘特圖與網路圖</td><td>產出 Excel、Microsoft Project XML、HTML 報告</td><td>進度計畫.xlsx、.xml、報告.html</td></tr>
@@ -38,7 +38,7 @@
 <p>另外有六項 <b class="t">進階分析</b>，作業清單有對應欄位時才會執行：</p>
 <table>
 <tr><th>進階分析</th><th>需要的資料</th><th>產出</th></tr>
-<tr><td><b class="t">箭線圖(AOA／ADM)</b></td><td>不需額外資料，由緊前關係自動轉換</td><td>時標箭線圖、事件表（ET／LT）</td></tr>
+<tr><td><b class="t">箭線圖(AOA／ADM)</b></td><td>不需額外資料，由先行關係自動轉換</td><td>時標箭線圖、事件表（ET／LT）</td></tr>
 <tr><td><b class="t">里程碑</b>工期與要徑</td><td>工期 0 的作業、目標日期</td><td>累計工期、預計日期、餘裕、里程碑要徑</td></tr>
 <tr><td><b class="t">主計畫／子計畫</b></td><td>「子計畫」欄</td><td>拆成子計畫檔，或把子計畫合併回主計畫</td></tr>
 <tr><td><b class="t">共用資源</b>調度</td><td>「資源」欄＋可用數量</td><td>每日負荷、衝突期間、可調度工項</td></tr>
@@ -51,7 +51,7 @@
 <li><b class="k">不補造資料</b>：每個數字都要有「資料來源」（檔名＋頁次／條次／表格列）。Agent 可以<em>建議</em>數值，但必須說明是建議，經使用者同意後才採用。</li>
 <li><b class="k">計算交給程式</b>：ES／EF／LS／LF／總時差一律由排程引擎計算，AI 不心算。引擎會檢查循環依賴、處理搭接與工作日曆。</li>
 <li><b>先邏輯、後計畫</b>：先把施工順序與搭接理由講清楚，再談壓縮工期；壓縮時先調邏輯搭接，再談加資源。</li>
-<li><b>用詞固定</b>：施工項目稱「作業」、critical path 稱「<b class="t">要徑</b>」、時間條狀圖只稱「<b class="t">甘特圖</b>」；網路圖稱「<b class="t">節點圖(AON／PDM)</b>」與「<b class="t">箭線圖(AOA／ADM)</b>」。Microsoft Project 的欄位也稱前置作業、摘要作業、要徑作業。</li>
+<li><b>用詞固定</b>：施工項目稱「作業」、critical path 稱「<b class="t">要徑</b>」、時間條狀圖只稱「<b class="t">甘特圖</b>」；WBS 分組稱「<b class="t">工項類別</b>」，先後關係稱「<b class="t">先行作業</b>」「<b class="t">後續作業</b>」；網路圖稱「<b class="t">節點圖(AON／PDM)</b>」與「<b class="t">箭線圖(AOA／ADM)</b>」。Microsoft Project 的欄位也稱前置作業、摘要作業、要徑作業。</li>
 </ul>
 
 <h3 id="ov-arch">系統架構</h3>
@@ -156,11 +156,11 @@
 </table>
 
 <h3 id="pr-iter">迭代歷程</h3>
-<p>系統經過十輪迭代。每一輪的起因、改了什麼、驗證結果如下（提交編號可在 GitHub 查詢）：</p>
+<p>系統經過十一輪迭代。每一輪的起因、改了什麼、驗證結果如下（提交編號可在 GitHub 查詢）：</p>
 <table>
 <tr><th>輪次</th><th>起因</th><th>設計內容</th><th>驗證與發現</th></tr>
 <tr><td>1 初版</td><td>依圖卡設計繁中版 Agent</td><td>六步流程、排程引擎、Excel／XML／HTML 輸出；示範為機電安裝 7 項作業</td><td>總工期 15 天、要徑 A-B-C-E-F-G；舊版 Python 的字串語法相容問題已修正</td></tr>
-<tr><td>2 橋梁範例</td><td>改用跨河橋梁 120 m</td><td>13 項作業、5 個工作包，示範 SS／FF 搭接與養護天數</td><td><b class="k">發現追蹤預測錯誤</b>：已開工作業與緊後作業的搭接被算錯，使預測工期偏長；修正後機電範例同樣受益</td></tr>
+<tr><td>2 橋梁範例</td><td>改用跨河橋梁 120 m</td><td>13 項作業、5 個工項類別，示範 SS／FF 搭接與養護天數</td><td><b class="k">發現追蹤預測錯誤</b>：已開工作業與後續作業的搭接被算錯，使預測工期偏長；修正後機電範例同樣受益</td></tr>
 <tr><td>3 存入 GitHub</td><td>使用者要求</td><td>repo 結構、README、打包技能檔（<code>3b26cf5</code>）</td><td>提交信箱改為 GitHub noreply，保護個人信箱</td></tr>
 <tr><td>4 模擬畫面</td><td>需要展示操作流程</td><td>6 張畫面：4 張對話示意＋2 張實際報告（<code>920e790</code>）</td><td>畫面數字與引擎結果一致</td></tr>
 <tr><td>5 互動模擬器</td><td>在 Claude.ai 上直接操作</td><td>單一 HTML 模擬器：橋梁立面動畫、即時重算、追蹤糾偏、匯出（<code>89f6d2e</code>）</td><td>與命令列結果一致；手機寬度可用</td></tr>
@@ -169,6 +169,7 @@
 <tr><td>8 名稱定案</td><td>使用者要求</td><td>節點圖(AON／PDM)、箭線圖(AOA／ADM)；Project 欄位也稱作業（<code>f4ac6ec</code>）</td><td>報告與模擬器切換鍵實測通過</td></tr>
 <tr><td>9 多平台部署</td><td>使用者要求</td><td>MCP 伺服器、GPT／Gem／Copilot 指令包、GitHub Pages、模擬器 CSV 匯入（<code>a688341</code>）</td><td>MCP 兩種模式、兩版 SDK 通過；Pages 首次發布需改為 GitHub Actions 來源</td></tr>
 <tr><td>10 手冊</td><td>使用者要求</td><td>本手冊（<code>668a667</code> 起）</td><td>桌機與手機版面實測</td></tr>
+<tr><td>11 用詞調整</td><td>使用者要求</td><td>工作包 → 工項類別、緊前作業 → 先行作業、緊後作業 → 後續作業；舊欄名保留為別名</td><td>範例全部重新產生，舊欄名檔案仍可排程；截圖全部重拍</td></tr>
 </table>
 
 <h3 id="pr-verify">驗證方法</h3>
@@ -256,11 +257,11 @@
 <tr><th>欄位</th><th>必要性</th><th>說明</th></tr>
 <tr><td>作業ID</td><td><b class="k">必要</b></td><td>唯一代碼，不可重複，例如 <code>A</code>、<code>C1</code></td></tr>
 <tr><td>作業名稱</td><td><b class="k">必要</b></td><td>例如「基樁施工」</td></tr>
-<tr><td>工作包</td><td>建議</td><td>WBS 的上層分組，Project 裡會變成摘要作業</td></tr>
+<tr><td>工項類別</td><td>建議</td><td>WBS 的上層分組，Project 裡會變成摘要作業</td></tr>
 <tr><td>工程量、單位</td><td>計算工期用</td><td>來自工程量清單</td></tr>
 <tr><td>班組日產能、班組數量</td><td>計算工期用</td><td>來自班組產能統計與施工計畫</td></tr>
 <tr><td>工期</td><td>擇一</td><td>有工程量與產能時留空由引擎計算；準備、驗收類直接填；<b class="t">里程碑</b>填 0</td></tr>
-<tr><td>緊前作業</td><td>建議</td><td>寫法見 <a href="#ds-cpm">§</a></td></tr>
+<tr><td>先行作業</td><td>建議</td><td>寫法見 <a href="#ds-cpm">§</a></td></tr>
 <tr><td>資料來源</td><td><b class="k">強烈建議</b></td><td>沒填會列為「複核」事項</td></tr>
 <tr><td>子計畫</td><td>選填</td><td>主計畫拆分用</td></tr>
 <tr><td>資源</td><td>選填</td><td>例如 <code>履帶吊車×2</code>；可用數量寫在「資源」工作表</td></tr>
@@ -278,28 +279,28 @@
 <h3 id="ds-cpm">邏輯關係與要徑法</h3>
 <table>
 <tr><th>代碼</th><th>名稱</th><th>意義</th><th>寫法範例</th></tr>
-<tr><td><b class="t">FS</b></td><td>完成-開始</td><td>緊前作業完成後，緊後作業才能開始（預設）</td><td><code>B</code>、<code>F FS+7</code>（養護 7 天）</td></tr>
-<tr><td><b class="t">SS</b></td><td>開始-開始</td><td>緊前作業開始後若干天，緊後作業即可開始</td><td><code>C SS+6</code></td></tr>
-<tr><td><b class="t">FF</b></td><td>完成-完成</td><td>緊前作業完成後若干天，緊後作業才能完成</td><td><code>C FF+4</code></td></tr>
-<tr><td><b class="t">SF</b></td><td>開始-完成</td><td>緊前作業開始後，緊後作業才能完成（少用）</td><td><code>D SF</code></td></tr>
+<tr><td><b class="t">FS</b></td><td>完成-開始</td><td>先行作業完成後，後續作業才能開始（預設）</td><td><code>B</code>、<code>F FS+7</code>（養護 7 天）</td></tr>
+<tr><td><b class="t">SS</b></td><td>開始-開始</td><td>先行作業開始後若干天，後續作業即可開始</td><td><code>C SS+6</code></td></tr>
+<tr><td><b class="t">FF</b></td><td>完成-完成</td><td>先行作業完成後若干天，後續作業才能完成</td><td><code>C FF+4</code></td></tr>
+<tr><td><b class="t">SF</b></td><td>開始-完成</td><td>先行作業開始後，後續作業才能完成（少用）</td><td><code>D SF</code></td></tr>
 </table>
-<p>多個緊前作業用逗號分隔，例如 <code>C SS+6, C FF+4</code>。引擎以要徑法計算下列指標：</p>
+<p>多個先行作業用逗號分隔，例如 <code>C SS+6, C FF+4</code>。引擎以要徑法計算下列指標：</p>
 <ul>
 <li><b class="t">ES</b> 最早開始、<b class="t">EF</b> 最早完成：由起點順推。</li>
 <li><b class="t">LS</b> 最遲開始、<b class="t">LF</b> 最遲完成：由終點逆推，不影響總工期的最遲時間。</li>
 <li><b class="t">總時差（TF）</b> = LS − ES，不影響總工期可延誤的天數。<b class="k">TF = 0 的作業就是要徑作業</b>。</li>
-<li><b class="t">自由時差</b>：不影響任何緊後作業最早開始可延誤的天數。</li>
+<li><b class="t">自由時差</b>：不影響任何後續作業最早開始可延誤的天數。</li>
 </ul>
 <h4>計算公式</h4>
-<p>順推時，每項作業的 ES 取所有緊前關係約束的最大值；逆推時，LF 取所有緊後關係約束的最小值（d 為本作業工期、lag 為搭接天數）：</p>
+<p>順推時，每項作業的 ES 取所有先行關係約束的最大值；逆推時，LF 取所有後續關係約束的最小值（d 為本作業工期、lag 為搭接天數）：</p>
 <table>
-<tr><th>關係</th><th>順推：本作業 ES ≥</th><th>逆推：緊前作業 LF ≤</th></tr>
-<tr><td>FS</td><td>緊前 EF + lag</td><td>緊後 LS − lag</td></tr>
-<tr><td>SS</td><td>緊前 ES + lag</td><td>緊後 LS − lag + d</td></tr>
-<tr><td>FF</td><td>緊前 EF + lag − d</td><td>緊後 LF − lag</td></tr>
-<tr><td>SF</td><td>緊前 ES + lag − d</td><td>緊後 LF − lag + d</td></tr>
+<tr><th>關係</th><th>順推：本作業 ES ≥</th><th>逆推：先行作業 LF ≤</th></tr>
+<tr><td>FS</td><td>先行 EF + lag</td><td>後續 LS − lag</td></tr>
+<tr><td>SS</td><td>先行 ES + lag</td><td>後續 LS − lag + d</td></tr>
+<tr><td>FF</td><td>先行 EF + lag − d</td><td>後續 LF − lag</td></tr>
+<tr><td>SF</td><td>先行 ES + lag − d</td><td>後續 LF − lag + d</td></tr>
 </table>
-<p>EF = ES + d，LS = LF − d，TF = LS − ES；自由時差取「緊後作業最早時間 − 本作業依關係推得的時間」的最小值。作業先以<b class="t">拓撲排序</b>決定計算順序，排序失敗即表示有循環依賴。</p>
+<p>EF = ES + d，LS = LF − d，TF = LS − ES；自由時差取「後續作業最早時間 − 本作業依關係推得的時間」的最小值。作業先以<b class="t">拓撲排序</b>決定計算順序，排序失敗即表示有循環依賴。</p>
 <div class="tip"><b>自動檢查</b>循環依賴會直接擋下並指出是哪幾項作業；有多個起點或終點時會提示補上邏輯。</div>
 
 <h3 id="ds-net">甘特圖與網路圖</h3>
@@ -311,8 +312,8 @@
 <h4>箭線圖的轉換方法</h4>
 <ol class="steps">
 <li>每項作業建立一條作業箭線（開始事件 → 完成事件），里程碑視為事件。</li>
-<li>FS 關係以<b class="t">虛作業</b>連接緊前的完成事件與緊後的開始事件；有搭接天數時改為時距箭線。</li>
-<li>SS／FF／SF 以標註類型與天數的虛線表示，計算時一律換算成對緊後作業開始事件的約束。</li>
+<li>FS 關係以<b class="t">虛作業</b>連接先行的完成事件與後續的開始事件；有搭接天數時改為時距箭線。</li>
+<li>SS／FF／SF 以標註類型與天數的虛線表示，計算時一律換算成對後續作業開始事件的約束。</li>
 <li>用聯集搜尋（union-find）合併不必要的虛作業，減少圖面箭線。</li>
 <li>依拓撲順序編號事件（箭尾編號小於箭頭編號），事件的 ET／LT 直接取節點圖的 CPM 結果，<b class="k">保證兩種圖的總工期與要徑一致</b>。</li>
 </ol>
@@ -324,7 +325,7 @@
 <pre><code>計畫完成％ = （狀態日已過工作日 − ES）÷ 工期，限制在 0～100％
 實際日進度 = 實際完成％ ÷ 已施作工作日
 剩餘工期   = 剩餘％ ÷ 實際日進度（無條件進位）</code></pre>
-<p>重新排程時，進行中的作業從狀態日接續剩餘工期，並保留它與緊後作業的 SS／FF 搭接；未開工的作業不得早於狀態日。累計進度以工期加權。糾偏方案的試算，是把同一套預測加上情境參數（剩餘工期縮短、搭接比例）再算一次。</p>
+<p>重新排程時，進行中的作業從狀態日接續剩餘工期，並保留它與後續作業的 SS／FF 搭接；未開工的作業不得早於狀態日。累計進度以工期加權。糾偏方案的試算，是把同一套預測加上情境參數（剩餘工期縮短、搭接比例）再算一次。</p>
 <table>
 <tr><th>等級</th><th>條件</th><th>建議措施</th></tr>
 <tr><td><b class="k">高</b></td><td>要徑作業延誤並影響總工期，或要徑作業偏差超過 15 個百分點</td><td>立即糾偏</td></tr>
@@ -335,7 +336,7 @@
 <ol class="steps">
 <li><b>增加作業班組</b>：以作業面可容納的上限為限（預設為原班組數的 2 倍），不會算出不切實際的人力。</li>
 <li><b>延長作業時間</b>：每日 8 小時延長為 10 小時。</li>
-<li><b>優化工序邏輯</b>：把緊後工序的 FS 改成 SS＋FF 搭接。</li>
+<li><b>優化工序邏輯</b>：把後續工序的 FS 改成 SS＋FF 搭接。</li>
 </ol>
 <div class="warn"><b>注意</b>糾偏方案是試算結果，<b class="k">必須經現場資源、施工邏輯與安全複核後才能更新計畫</b>。</div>
 
@@ -343,7 +344,7 @@
 <h4>里程碑</h4>
 <p>工期 0 的作業或填了目標日期的作業視為里程碑。報告列出累計工期、預計日期、對目標日期的餘裕，以及控制該里程碑日期的作業鏈（里程碑要徑）。落後目標的里程碑會列為複核事項。</p>
 <h4>主計畫／子計畫</h4>
-<p>依「子計畫」欄把主計畫拆成多個子計畫檔。若某作業的緊前作業屬於其他子計畫，會以 <b class="t">介面作業</b> 帶入，日期沿用主計畫，所以子計畫單獨排程的結果與主計畫一致。多個子計畫也能合併回主計畫，作業ID 重複時自動加上子計畫名稱。</p>
+<p>依「子計畫」欄把主計畫拆成多個子計畫檔。若某作業的先行作業屬於其他子計畫，會以 <b class="t">介面作業</b> 帶入，日期沿用主計畫，所以子計畫單獨排程的結果與主計畫一致。多個子計畫也能合併回主計畫，作業ID 重複時自動加上子計畫名稱。</p>
 <h4>共用資源</h4>
 <p>重要機具（例如履帶吊車）同時被多項作業使用時，引擎算出每日需求，找出超過可用數量的期間，並列出<b class="k">有時差、可以挪開的作業</b>與可移動的範圍。</p>
 <p>資源平衡採<b class="t">序列式排程（SGS）</b>：依最遲開始（LS）決定優先順序，每項作業在不超過可用數量的前提下盡早開始，最後比較平衡前後的總工期，並標示每項被延後的作業是否仍在時差內。</p>
@@ -373,7 +374,7 @@
 <table>
 <tr><th>檔案</th><th>內容</th></tr>
 <tr><td><code>進度計畫.xlsx</code></td><td>摘要、WBS 作業清單、工期計算表、要徑計算、甘特圖、Project 匯入表、待確認與複核、來源追溯表；有資料時另有 AOA 事件表、里程碑、資源、成本工期、工期估計、子計畫等工作表</td></tr>
-<tr><td><code>進度計畫_MSProject.xml</code></td><td>Microsoft Project 直接開啟：子計畫 → 工作包 → 作業三層、四種關係與搭接、工作日曆與假日</td></tr>
+<tr><td><code>進度計畫_MSProject.xml</code></td><td>Microsoft Project 直接開啟：子計畫 → 工項類別 → 作業三層、四種關係與搭接、工作日曆與假日</td></tr>
 <tr><td><code>進度計畫報告.html</code></td><td>重點數字、甘特圖、網路圖（可切換）、里程碑、資源負荷、成本曲線、工期分佈、計算表</td></tr>
 <tr><td><code>基準計畫.json</code></td><td>進度追蹤的比較基準，<b class="k">請妥善保存</b></td></tr>
 <tr><td><code>進度偏差分析.xlsx</code></td><td>每項作業的計畫％、實際％、偏差、預測完成日、預警等級</td></tr>
@@ -398,7 +399,7 @@
 <li>相容 MCP Python SDK 1.x 與 2.x。</li>
 </ul>
 <h3 id="ds-verify">示範案例與計算驗證</h3>
-<p>內建的 <b class="t">跨河橋梁 120 m</b> 示範：3 跨 × 40 m 預力 I 型梁、2 座橋台、2 座河中橋墩、36 支全套管基樁；14 項作業（含 2 個里程碑）、5 個工作包、3 個子計畫；2027-01-04 開工，每週施工 6 天，合約工期 110 天。</p>
+<p>內建的 <b class="t">跨河橋梁 120 m</b> 示範：3 跨 × 40 m 預力 I 型梁、2 座橋台、2 座河中橋墩、36 支全套管基樁；14 項作業（含 2 個里程碑）、5 個工項類別、3 個子計畫；2027-01-04 開工，每週施工 6 天，合約工期 110 天。</p>
 <div class="kpi">
   <div><b>103 天</b><span>總工期（2027-05-03 完工）</span></div>
   <div><b>7 天</b><span>距合約 110 天的餘裕</span></div>
@@ -594,14 +595,14 @@ python3 schedule.py track 輸出/基準計畫.json 範本.xlsx --date 2027-02-18
 <h3 id="op-s2">步驟 2：WBS 作業拆解與工期</h3>
 <ol class="steps">
 <li>產生範本：<code>schedule.py template 作業清單.xlsx</code>（加 <code>--blank</code> 為空白範本）。</li>
-<li>依專業／區域劃分工作包，每項作業給唯一作業ID。顆粒度原則：<b class="k">一項作業 = 單一班組、單一作業面、可量測完成量</b>。</li>
+<li>依專業／區域劃分工項類別，每項作業給唯一作業ID。顆粒度原則：<b class="k">一項作業 = 單一班組、單一作業面、可量測完成量</b>。</li>
 <li>填工程量、單位、班組日產能、班組數量，「工期」留空讓引擎計算；準備、驗收類直接填工期；里程碑填 0。</li>
 <li>每列都填「資料來源」。</li>
 </ol>
-{{img:2_WBS與工期計算|步驟 2–3：拆成 5 個工作包、14 項作業，逐項列出工期算式，搭接關係以紅字標示}}
+{{img:2_WBS與工期計算|步驟 2–3：拆成 5 個工項類別、14 項作業，逐項列出工期算式，搭接關係以紅字標示}}
 
 <h3 id="op-s3">步驟 3–5：排程與產出</h3>
-<p>設定緊前作業後執行排程：</p>
+<p>設定先行作業後執行排程：</p>
 <pre><code>python3 schedule.py plan 作業清單.xlsx --start 2027-01-04 --workdays 1-6 \
   --holidays 假日.txt --makeup 補班日.txt --contract-days 110 \
   --project "專案名稱" --out 輸出</code></pre>
@@ -637,12 +638,12 @@ python3 schedule.py track 輸出/基準計畫.json 範本.xlsx --date 2027-02-18
 <div class="note"><b>示範的判讀</b>要完全追回需要 10 組班組，超過作業面合理上限，所以只以 4 組試算（104 天）；基樁後續工序已是搭接關係，「優化工序」沒有改善空間（108 天）。建議採增加班組，並檢討套管機備援。</div>
 
 <h3 id="op-sub">主計畫與子計畫</h3>
-<pre><code># 主計畫依「子計畫」欄拆分（沒有該欄時依工作包）
+<pre><code># 主計畫依「子計畫」欄拆分（沒有該欄時依工項類別）
 python3 schedule.py split 主計畫.xlsx --start 2027-01-04 --workdays 1-6 --out 輸出/子計畫
 # 各分包商更新子計畫後合併回主計畫，再排程
 python3 schedule.py merge 子計畫_下部工程.xlsx 子計畫_上部工程.xlsx 子計畫_附屬及驗收.xlsx --out 主計畫_合併.xlsx
 python3 schedule.py plan 主計畫_合併.xlsx --start 2027-01-04 --workdays 1-6 --out 輸出</code></pre>
-<p>示範拆成下部工程、上部工程、附屬及驗收 3 個子計畫；跨子計畫的緊前作業以介面作業帶入，合併時會自動移除介面作業。</p>
+<p>示範拆成下部工程、上部工程、附屬及驗收 3 個子計畫；跨子計畫的先行作業以介面作業帶入，合併時會自動移除介面作業。</p>
 
 <h3 id="op-msp">匯入 Microsoft Project</h3>
 <ol class="steps">
@@ -669,7 +670,7 @@ python3 schedule.py plan 主計畫_合併.xlsx --start 2027-01-04 --workdays 1-6
 {{img:7_模擬器_施工中|基準計畫第 62 工作日：預力梁吊裝中}}
 {{img:8_模擬器_預測完工|「實際＋預測」模式：依 2/18 實際進度，預測第 108 工作日完工}}
 <h4>編輯作業</h4>
-{{img:10_模擬器_作業編輯|作業表：修改工程量、產能、班組或緊前作業，工期與要徑即時重算}}
+{{img:10_模擬器_作業編輯|作業表：修改工程量、產能、班組或先行作業，工期與要徑即時重算}}
 <h4>追蹤與糾偏</h4>
 {{img:9_模擬器_追蹤與糾偏|預警清單與三種糾偏方案的總工期比較}}
 <h4>匯入作業清單</h4>
@@ -682,7 +683,7 @@ python3 schedule.py plan 主計畫_合併.xlsx --start 2027-01-04 --workdays 1-6
 <div class="warn"><b>注意</b>作業ID 重複時會拒絕匯入；缺工程量或產能的作業會標「待確認」並暫停排程。上方橋梁動畫<b class="k">只適用跨河橋梁示範</b>，匯入其他工程時請以甘特圖與網路圖為準。</div>
 <h4>匯出到 Project</h4>
 <p>網頁不能直接下載檔案，所以改用複製：按「複製 XML」，貼到文字檔並存成 <code>.xml</code>，再用 Project 開啟。</p>
-{{img:18_匯出XML|匯出：複製 Microsoft Project XML（依子計畫→工作包分層）}}
+{{img:18_匯出XML|匯出：複製 Microsoft Project XML（依子計畫→工項類別分層）}}
 <h4>手機版</h4>
 {{img:11_模擬器_手機!|手機寬度的畫面，所有功能都可操作}}
 <div class="tip"><b>資料保存</b>在模擬器修改的資料只存在自己的瀏覽器（localStorage），換電腦或換瀏覽器就看不到，也不會同步給其他人。按「還原示範資料」可回到橋梁範例。</div>
@@ -710,10 +711,10 @@ python3 schedule.py plan 主計畫_合併.xlsx --start 2027-01-04 --workdays 1-6
 <table>
 <tr><th>狀況</th><th>原因與處理</th></tr>
 <tr><td>Agent 不肯排程，只給待確認清單</td><td>缺開工日、工程量、產能或班組數。補齊後重新執行；這是設計上的保護，<b class="k">不會用假設值繼續算</b></td></tr>
-<tr><td>出現「循環依賴」錯誤</td><td>緊前作業形成閉環（A→B→C→A）。依錯誤訊息列出的作業檢查邏輯</td></tr>
-<tr><td>提示有多個起點或終點</td><td>有作業沒有緊前或緊後作業。補上邏輯，或加一個「開工」「完工」里程碑</td></tr>
+<tr><td>出現「循環依賴」錯誤</td><td>先行作業形成閉環（A→B→C→A）。依錯誤訊息列出的作業檢查邏輯</td></tr>
+<tr><td>提示有多個起點或終點</td><td>有作業沒有先行或後續作業。補上邏輯，或加一個「開工」「完工」里程碑</td></tr>
 <tr><td>填入工期與計算值不一致</td><td>同時填了工期與工程量、產能。確認以哪個為準，刪除另一個</td></tr>
-<tr><td>無法解析緊前作業</td><td>寫法錯誤。正確範例：<code>B</code>、<code>C,D</code>、<code>C SS+6</code>、<code>F FS+7</code></td></tr>
+<tr><td>無法解析先行作業</td><td>寫法錯誤。正確範例：<code>B</code>、<code>C,D</code>、<code>C SS+6</code>、<code>F FS+7</code></td></tr>
 <tr><td>沒有成本最低工期</td><td>未提供每日間接成本（<code>--indirect-cost</code>），只會算最短工期</td></tr>
 <tr><td>沒有機率分析</td><td>三時欄位未填，或不符合「樂觀 ≤ 最可能 ≤ 悲觀」</td></tr>
 <tr><td>Project 的日期與報告不同</td><td>日曆設定不同，見 <a href="#op-msp">§</a></td></tr>
@@ -751,10 +752,12 @@ python3 schedule.py plan 主計畫_合併.xlsx --start 2027-01-04 --workdays 1-6
 <tr><td><b class="t">甘特圖</b></td><td>橫道圖、bar chart</td><td>以橫條表示作業時間的圖</td></tr>
 <tr><td><b class="t">節點圖(AON／PDM)</b></td><td>單代號網路圖</td><td>作業在節點上</td></tr>
 <tr><td><b class="t">箭線圖(AOA／ADM)</b></td><td>雙代號網路圖</td><td>作業在箭線上</td></tr>
-<tr><td><b class="t">緊前作業</b></td><td>前置作業、predecessor</td><td>Project 中稱「前置作業」</td></tr>
+<tr><td><b class="t">工項類別</b></td><td>工作包、分項、work package</td><td>WBS 的上層分組，Project 中為摘要作業</td></tr>
+<tr><td><b class="t">先行作業</b></td><td>緊前作業、前置作業、predecessor</td><td>Project 中稱「前置作業」</td></tr>
+<tr><td><b class="t">後續作業</b></td><td>緊後作業、successor</td><td>依本作業而開始或完成的作業</td></tr>
 <tr><td><b class="t">總時差（TF）</b></td><td>浮時、total float</td><td>不影響總工期可延誤的天數</td></tr>
 <tr><td><b class="t">搭接</b></td><td>lag、延時</td><td>關係上的時間差，例如 <code>SS+6</code></td></tr>
-<tr><td><b class="t">介面作業</b></td><td>interface activity</td><td>子計畫中代表其他子計畫緊前作業的佔位作業</td></tr>
+<tr><td><b class="t">介面作業</b></td><td>interface activity</td><td>子計畫中代表其他子計畫先行作業的佔位作業</td></tr>
 </table>
 <h3 id="ap-status">驗證狀態與限制</h3>
 <table>

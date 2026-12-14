@@ -138,7 +138,7 @@ def plan_schedule(
     輸出 進度計畫.xlsx、進度計畫_MSProject.xml、進度計畫報告.html、基準計畫.json。
 
     作業清單二擇一：input_path（.xlsx／.csv 檔）或 csv_text（CSV 文字，第一列為欄名，
-    例：作業ID,作業名稱,工作包,工程量,單位,班組日產能,班組數量,緊前作業）。
+    例：作業ID,作業名稱,工項類別,工程量,單位,班組日產能,班組數量,先行作業）。
     start 開工日 YYYY-MM-DD；未提供時只輸出工期計算與待確認清單，不排程。
     workdays 例 1-5、1-6（1=週一）；holidays／makeup 為逗號分隔日期或檔案路徑。
     method：single 單時、pert 三時、mc 機率工時。network：aon 節點圖、aoa 箭線圖（報告預設顯示）。
@@ -199,8 +199,8 @@ def track_progress(
 def split_plan(input_path: str, start: str, workdays: str = "", holidays: str = "", makeup: str = "",
                project: str = "", contract_days: int | None = None, method: str = "single",
                out_dir: str = "") -> str:
-    """主（母）計畫依「子計畫」欄（無則依工作包）拆成多個次（子）計畫檔；
-    跨子計畫的緊前作業以「介面作業」帶入，日期沿用主計畫。"""
+    """主（母）計畫依「子計畫」欄（無則依工項類別）拆成多個次（子）計畫檔；
+    跨子計畫的先行作業以「介面作業」帶入，日期沿用主計畫。"""
     src = _path(input_path)
     out = _new_out(out_dir, "子計畫")
     args = ["split", str(src), "--start", start, "--method", method, "--out", str(out)]

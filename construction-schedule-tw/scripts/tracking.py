@@ -128,7 +128,7 @@ def forecast(base: list[Task], prog: dict, s: int, cal: WorkCalendar,
         else:
             remaining[t.id] = t.duration
             t.min_es = s  # 未開工作業不能早於狀態日
-    # 以進行中作業的「實際開始」為基準的 SS/SF 關係，換算成緊後作業的最早時間
+    # 以進行中作業的「實際開始」為基準的 SS/SF 關係，換算成後續作業的最早時間
     by_id = {t.id: t for t in tasks}
     for t in tasks:
         keep = []
@@ -140,7 +140,7 @@ def forecast(base: list[Task], prog: dict, s: int, cal: WorkCalendar,
             else:
                 keep.append(l)
         t.preds = keep
-    # 工序搭接情境：把指定作業的 FS 緊後改成 SS（剩餘工期 × 比例）＋ FF
+    # 工序搭接情境：把指定作業的 FS 後續改成 SS（剩餘工期 × 比例）＋ FF
     for tid, ov in overrides.items():
         if "overlap" in ov:
             src = next(x for x in tasks if x.id == tid)
@@ -233,13 +233,13 @@ def remedies(base, cal, prog, s, total0, total1, rows, max_crew_factor=2.0):
     has_fs = any(l.pred == t.id and l.type == "FS" for x in base for l in x.preds)
     if not has_fs:
         out["options"].append({
-            "方案": "優化工序邏輯", "調整措施": "緊後工序已採搭接（SS/FF），無 FS 關係可再壓縮；可檢討分區流水作業或搭接天數",
+            "方案": "優化工序邏輯", "調整措施": "後續工序已採搭接（SS/FF），無 FS 關係可再壓縮；可檢討分區流水作業或搭接天數",
             "資源投入": "不增加資源", "預計總工期": tot,
             "優缺點": "需重新檢討作業分區與工藝間隔，由工程師評估後再修改作業表"})
         out["base_total"], out["fc_total"] = total0, total1
         return out
     out["options"].append({
-        "方案": "優化工序邏輯", "調整措施": "緊後工序改為搭接：本作業剩餘量完成 50% 即可分段開始（SS＋FF）",
+        "方案": "優化工序邏輯", "調整措施": "後續工序改為搭接：本作業剩餘量完成 50% 即可分段開始（SS＋FF）",
         "資源投入": "不增加資源", "預計總工期": tot,
         "優缺點": "可壓縮要徑；需技術複核作業面、品質檢驗點與交叉施工安全"})
     out["base_total"], out["fc_total"] = total0, total1

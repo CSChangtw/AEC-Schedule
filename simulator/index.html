@@ -48,6 +48,8 @@ td.r,th.r{text-align:right}
 td input,td select{width:100%;font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:40px}
 td input.n{text-align:right;width:84px}
 td input.id{width:52px}
+td input.w{min-width:104px}
+td input.wn{min-width:170px}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:12px}
 label.f{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:4px}
 label.f input,label.f select,textarea{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
@@ -118,7 +120,7 @@ textarea{width:100%;min-height:90px}
 <div id="tmsg"></div>
 <div class="card">
 <h2>WBS 作業清單與工期計算</h2>
-<p class="note">工期留空時自動計算：工程量 ÷（班組日產能 × 班組數量），無條件進位。緊前作業寫法：B、C,D、C SS+6、F FS+7、C FF+4。工程量或產能不明請填「待確認」。</p>
+<p class="note">工期留空時自動計算：工程量 ÷（班組日產能 × 班組數量），無條件進位。先行作業寫法：B、C,D、C SS+6、F FS+7、C FF+4。工程量或產能不明請填「待確認」。</p>
 <div class="scroll"><table id="tt"></table></div>
 <div class="row" style="margin-top:12px"><button type="button" id="add">＋ 新增作業</button><button type="button" id="undo">↶ 復原</button><button type="button" id="reset">還原示範資料</button></div>
 <p class="note">示範資料為操作練習用的假設數值，實際專案請依契約與設計文件填寫。</p>
@@ -163,11 +165,11 @@ textarea{width:100%;min-height:90px}
 
 <section id="s-export" hidden>
 <div class="card"><h2>匯入作業清單（CSV）</h2>
-<p class="note">貼上 CSV 或從 Excel 複製的表格（第一列為欄名）。必要欄位：作業ID、作業名稱；其餘可用欄位：工作包、單位、工程量、班組日產能、班組數量、工期、緊前作業、資料來源、子計畫、資源、直接成本、趕工工期、趕工成本、樂觀工期、最可能工期、悲觀工期、目標日期。空白或「待確認」的欄位不會自動補值。上方橋梁立面動畫為跨河橋梁示範專用，匯入其他工程時請以甘特圖與網路圖為準。</p>
-<textarea id="imp" placeholder="作業ID,作業名稱,工作包,工程量,單位,班組日產能,班組數量,工期,緊前作業&#10;A,測量放樣,施工準備,,,,,5,&#10;B,基礎開挖,基礎工程,600,m3,100,2,,A" style="min-height:140px;font-family:monospace;font-size:13px"></textarea>
+<p class="note">貼上 CSV 或從 Excel 複製的表格（第一列為欄名）。必要欄位：作業ID、作業名稱；其餘可用欄位：工項類別、單位、工程量、班組日產能、班組數量、工期、先行作業、資料來源、子計畫、資源、直接成本、趕工工期、趕工成本、樂觀工期、最可能工期、悲觀工期、目標日期。空白或「待確認」的欄位不會自動補值。上方橋梁立面動畫為跨河橋梁示範專用，匯入其他工程時請以甘特圖與網路圖為準。</p>
+<textarea id="imp" placeholder="作業ID,作業名稱,工項類別,工程量,單位,班組日產能,班組數量,工期,先行作業&#10;A,測量放樣,施工準備,,,,,5,&#10;B,基礎開挖,基礎工程,600,m3,100,2,,A" style="min-height:140px;font-family:monospace;font-size:13px"></textarea>
 <div class="row"><button type="button" class="pri" id="impgo">取代目前作業清單</button><span class="note" id="impmsg" role="status"></span></div></div>
 <div class="card"><h2>Microsoft Project XML</h2>
-<p class="note">複製後存成 .xml 檔，在 Project 選「開啟」→ 檔案類型「XML 格式」即可匯入（含工作包摘要作業、FS/SS/FF/SF 關係與搭接、工程日曆）。</p>
+<p class="note">複製後存成 .xml 檔，在 Project 選「開啟」→ 檔案類型「XML 格式」即可匯入（含工項類別摘要作業、FS/SS/FF/SF 關係與搭接、工程日曆）。</p>
 <div class="row"><button type="button" class="pri" data-copy="xml">複製 XML</button><span class="note" id="cx"></span></div>
 <textarea id="xml" readonly style="min-height:200px;font-family:monospace;font-size:13px"></textarea></div>
 <div class="card"><h2>要徑計算表（CSV）</h2>
@@ -224,7 +226,7 @@ function parsePreds(s){
   s=String(s||'').trim();if(!s||s==='—'||s==='無')return[];
   return s.split(/[,，、;；]+/).map(x=>x.trim()).filter(Boolean).map(x=>{
     const m=/^([^\s:：+\-]+?)\s*[:：]?\s*(FS|SS|FF|SF)?\s*([+-]\s*\d+)?\s*(天|d|日)?$/i.exec(x);
-    if(!m)throw new Error(`無法解析緊前作業「${x}」`);
+    if(!m)throw new Error(`無法解析先行作業「${x}」`);
     return{p:m[1],t:(m[2]||'FS').toUpperCase(),l:m[3]?parseInt(m[3].replace(/\s/g,'')):0}});
 }
 const fmt=n=>Number.isInteger(n)?String(n):String(+n.toFixed(3));
@@ -250,7 +252,7 @@ function build(){
     if(t.cost!=null&&t.cdur!=null&&t.ccost!=null&&t.dur1!=null&&t.cdur<t.dur1)t.slope=(t.ccost-t.cost)/(t.dur1-t.cdur);
     tasks.push(t);
   }
-  for(const t of tasks)for(const l of t.preds){if(!ids.has(l.p))throw new Error(`作業 ${t.id} 的緊前作業 ${l.p} 不存在`);if(l.p===t.id)throw new Error(`作業 ${t.id} 不能以自己為緊前作業`)}
+  for(const t of tasks)for(const l of t.preds){if(!ids.has(l.p))throw new Error(`作業 ${t.id} 的先行作業 ${l.p} 不存在`);if(l.p===t.id)throw new Error(`作業 ${t.id} 不能以自己為先行作業`)}
   return{tasks,issues};
 }
 function topo(tasks){
@@ -339,7 +341,7 @@ function remedies(base,cal,prog,s,rows){
   return{t,rem,target,opts:[
     {n:'增加作業班組',m:`班組 ${fmt(crews)} → ${use} 組，剩餘 ${rem} → ${nr} 天`+(use<need?`（完全追回需 ${need} 組，超過作業面上限）`:''),tot:forecast(base,prog,s,cal,{[t.id]:{rem:nr}}).total,c:'增加人力機具；需確認作業面可容納'},
     {n:'延長作業時間',m:`每日 8 → 10 小時，剩餘 ${rem} → ${ot} 天`,tot:forecast(base,prog,s,cal,{[t.id]:{rem:ot}}).total,c:'需注意疲勞、夜間安全與工時上限'},
-    {n:'優化工序邏輯',m:hasFS?'緊後工序改搭接：剩餘量完成 50% 即可開始（SS＋FF）':'緊後工序已採搭接，無 FS 關係可再壓縮',tot:forecast(base,prog,s,cal,hasFS?{[t.id]:{overlap:.5}}:{}).total,c:'不增加資源；需技術複核作業面與品質檢驗點'}]};
+    {n:'優化工序邏輯',m:hasFS?'後續工序改搭接：剩餘量完成 50% 即可開始（SS＋FF）':'後續工序已採搭接，無 FS 關係可再壓縮',tot:forecast(base,prog,s,cal,hasFS?{[t.id]:{overlap:.5}}:{}).total,c:'不增加資源；需技術複核作業面與品質檢驗點'}]};
 }
 
 /* ---------- 橋梁圖 ---------- */
@@ -685,7 +687,7 @@ function renderAdv(){
     h+=`<div class="card"><h2>主計畫與子計畫</h2><div class="scroll"><table class="stack"><thead><tr><th>子計畫</th><th class="r">作業數</th><th>開始</th><th>完成</th><th class="r">跨度</th><th>要徑作業</th><th>跨子計畫介面</th></tr></thead><tbody>${A.subs.map(x=>`<tr><td><b>${esc(x.s)}</b></td><td class="r">${x.v.length}</td><td>${fd(c.day(x.a))}</td><td>${fd(c.day(Math.max(x.b-1,0)))}</td><td class="r">${x.b-x.a}</td><td>${esc(x.crit.join('、')||'—')}</td><td>${esc(x.iface.join('、')||'—')}</td></tr>`).join('')}</tbody></table></div>
     <div class="row" style="margin-top:12px"><label class="f">檢視<select id="subView"><option value="">主計畫（全部）</option>${A.subs.map(x=>`<option ${x.s===pick?'selected':''}>${esc(x.s)}</option>`).join('')}</select></label></div>
     <div class="gantt">${ganttHTML(gt,M.total)}</div>
-    <p class="note">選擇子計畫時，其他子計畫的緊前作業以【介面】列出，日期取自主計畫。命令列工具可用 <code>split</code> 把主計畫拆成子計畫檔、<code>merge</code> 把多個子計畫合併回主計畫。</p></div>`}
+    <p class="note">選擇子計畫時，其他子計畫的先行作業以【介面】列出，日期取自主計畫。命令列工具可用 <code>split</code> 把主計畫拆成子計畫檔、<code>merge</code> 把多個子計畫合併回主計畫。</p></div>`}
   // 資源
   const R=A.res;if(R){const pal=['var(--river)','var(--steel)','#b08a2e','#6a8f4e','#8a5a9e'];
     h+=`<div class="card"><h2>共用資源與可調度工項</h2><div class="scroll">${R.names.map((n,i)=>barsSVG(R.P[n],R.caps[n],pal[i%pal.length],n+'（每日需求）')).join('')}</div><p class="note">橘色＝超過可用數量；虛線＝可用數量。</p>`;
@@ -707,12 +709,12 @@ function renderAdv(){
 /* ---------- 繪製 ---------- */
 const tagCls={'高':'t-h','中':'t-m','低':'t-l','—':'t-p','待確認':'t-p','複核':'t-m'};
 function renderTasks(){
-  const cols=[['id','ID','id'],['pkg','工作包'],['name','作業名稱'],['qty','工程量','n'],['unit','單位','n'],['rate','日產能','n'],['crews','班組','n'],['dur','工期(填)','n']];
+  const cols=[['id','ID','id'],['pkg','工項類別','w'],['name','作業名稱','wn'],['qty','工程量','n'],['unit','單位','n'],['rate','日產能','n'],['crews','班組','n'],['dur','工期(填)','n']];
   const byId=Object.fromEntries((M.tasks||[]).map(t=>[t.id,t]));
-  $('tt').innerHTML=`<thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join('')}<th class="r">採用工期</th><th>緊前作業</th><th>資料來源</th><th></th></tr></thead><tbody>`+
+  $('tt').innerHTML=`<thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join('')}<th class="r">採用工期</th><th>先行作業</th><th>資料來源</th><th></th></tr></thead><tbody>`+
     S.tasks.map((r,i)=>{const t=byId[String(r.id).trim()];return`<tr>${cols.map(c=>`<td><input class="${c[2]||''}" data-i="${i}" data-k="${c[0]}" value="${esc(r[c[0]])}" aria-label="${c[1]}"></td>`).join('')}
     <td class="r">${t?(t.dur==null?'<span class="tag t-p">待確認</span>':`<b class="num" style="font-size:20px">${t.dur}</b><div class="note">${esc(t.basis)}</div>`):''}</td>
-    <td><input data-i="${i}" data-k="preds" value="${esc(r.preds)}" aria-label="緊前作業" style="min-width:130px"></td>
+    <td><input data-i="${i}" data-k="preds" value="${esc(r.preds)}" aria-label="先行作業" style="min-width:130px"></td>
     <td><input data-i="${i}" data-k="src" value="${esc(r.src)}" aria-label="資料來源" style="min-width:150px"></td>
     <td><button type="button" data-del="${i}" aria-label="刪除作業">✕</button></td></tr>`}).join('')+'</tbody>';
   const iss=(M.issues||[]);
@@ -735,7 +737,7 @@ function renderSchedule(){
   $('gantt').innerHTML=ganttHTML(M.tasks,M.total);
   renderNet();
   const c=M.cal;
-  $('cpm').innerHTML=`<thead><tr><th>ID</th><th>施工作業</th><th class="r">工期</th><th>緊前</th><th class="r">ES</th><th class="r">EF</th><th class="r">LS</th><th class="r">LF</th><th class="r">TF</th><th>開始</th><th>完成</th></tr></thead><tbody>`+
+  $('cpm').innerHTML=`<thead><tr><th>ID</th><th>施工作業</th><th class="r">工期</th><th>先行</th><th class="r">ES</th><th class="r">EF</th><th class="r">LS</th><th class="r">LF</th><th class="r">TF</th><th>開始</th><th>完成</th></tr></thead><tbody>`+
     [...M.tasks].sort((a,b)=>a.es-b.es).map(t=>`<tr><td class="${t.tf<=0?'crit':''}">${esc(t.id)}</td><td>${esc(t.name)}</td><td class="r">${t.dur}</td><td>${esc(t.preds.map(l=>l.p+(l.t!=='FS'||l.l?l.t:'')+(l.l?(l.l>0?'+':'')+l.l:'')).join(',')||'—')}</td>
     <td class="r">${t.dur?t.es+1:t.es}</td><td class="r">${t.ef}</td><td class="r">${t.dur?t.ls+1:t.ls}</td><td class="r">${t.lf}</td><td class="r ${t.tf<=0?'crit':''}">${t.tf}</td>
     <td>${fd(c.day(t.dur?t.es:Math.max(t.es-1,0)))}</td><td>${fd(c.day(Math.max(t.ef-1,0)))}</td></tr>`).join('')+'</tbody>';
@@ -784,7 +786,7 @@ function renderExport(){
   grp(tasks,['sub','pkg'],1,'');
   $('xml').value=o+'</Tasks></Project>';
   const q=v=>/[",\n]/.test(v)?`"${String(v).replace(/"/g,'""')}"`:v;
-  $('csv').value=['作業ID,作業名稱,工期,緊前作業,ES,EF,LS,LF,TF,開始,完成,要徑'].concat(tasks.map(t=>[t.id,t.name,t.dur,t.preds.map(l=>l.p+(l.t!=='FS'||l.l?l.t:'')+(l.l?(l.l>0?'+':'')+l.l:'')).join(' '),t.dur?t.es+1:t.es,t.ef,t.dur?t.ls+1:t.ls,t.lf,t.tf,sd(t),fdt(t),t.tf<=0?'是':'否'].map(q).join(','))).join('\n');
+  $('csv').value=['作業ID,作業名稱,工期,先行作業,ES,EF,LS,LF,TF,開始,完成,要徑'].concat(tasks.map(t=>[t.id,t.name,t.dur,t.preds.map(l=>l.p+(l.t!=='FS'||l.l?l.t:'')+(l.l?(l.l>0?'+':'')+l.l:'')).join(' '),t.dur?t.es+1:t.es,t.ef,t.dur?t.ls+1:t.ls,t.lf,t.tf,sd(t),fdt(t),t.tf<=0?'是':'否'].map(q).join(','))).join('\n');
 }
 function pctAt(d){
   const P={};if(!M.tasks||M.blocked||M.err)return P;
@@ -840,7 +842,7 @@ $('play').addEventListener('click',()=>{if(playing)return stop();const r=$('day'
   playing=setInterval(()=>{r.value=Math.min(+r.max,+r.value+(fast?10:1));renderStage();if(+r.value>=+r.max)stop()},fast?400:90)});
 
 // ---- 匯入作業清單（CSV／Excel 貼上） ----
-const IMPCOL={id:['作業ID','ID','編號','作業編號','任務ID'],name:['作業名稱','施工作業','名稱','任務名稱'],pkg:['工作包','分項'],unit:['單位'],qty:['工程量','數量'],rate:['班組日產能','日產能','產能'],crews:['班組數量','班組數','班組'],dur:['工期','工期(工作天)','工期（工作天）','工作天'],preds:['緊前作業','前置作業','緊前任務'],src:['資料來源','來源','依據'],sub:['子計畫','次計畫'],res:['資源','共用資源','機具'],cost:['直接成本','正常成本','成本'],cdur:['趕工工期','最短工期'],ccost:['趕工成本'],a:['樂觀工期','樂觀時間'],m:['最可能工期','最可能時間'],b:['悲觀工期','悲觀時間'],target:['目標日期','里程碑目標日','契約節點日']};
+const IMPCOL={id:['作業ID','ID','編號','作業編號','任務ID'],name:['作業名稱','施工作業','名稱','任務名稱'],pkg:['工項類別','分項','工作包'],unit:['單位'],qty:['工程量','數量'],rate:['班組日產能','日產能','產能'],crews:['班組數量','班組數','班組'],dur:['工期','工期(工作天)','工期（工作天）','工作天'],preds:['先行作業','前置作業','緊前作業','緊前任務'],src:['資料來源','來源','依據'],sub:['子計畫','次計畫'],res:['資源','共用資源','機具'],cost:['直接成本','正常成本','成本'],cdur:['趕工工期','最短工期'],ccost:['趕工成本'],a:['樂觀工期','樂觀時間'],m:['最可能工期','最可能時間'],b:['悲觀工期','悲觀時間'],target:['目標日期','里程碑目標日','契約節點日']};
 function parseTable(txt){const sep=txt.split('\n')[0].includes('\t')?'\t':',';const rows=[];let row=[],cell='',inq=false;
   for(let i=0;i<txt.length;i++){const c=txt[i];
     if(inq){if(c==='"'){if(txt[i+1]==='"'){cell+='"';i++}else inq=false}else cell+=c}
