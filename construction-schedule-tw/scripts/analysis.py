@@ -137,7 +137,14 @@ def resources(tasks: list[Task], total: int, caps: dict) -> dict:
         for r, q in t.resources.items():
             out["items"].append({"資源": r, "作業": t, "數量": q, "可調度": t.tf > EPS,
                                  "調度範圍": (t.es, t.ls)})
-    if out["conflicts"] and all(caps.get(r) for r in names):
+    # 單一作業的需求就超過可用數量：無法靠調整時間解決，不做資源平衡
+    infeasible = [(t, r, q) for t in tasks for r, q in t.resources.items()
+                  if caps.get(r) is not None and q > caps[r] + EPS]
+    for t, r, q in infeasible:
+        out["issues"].append({"作業ID": t.id, "作業名稱": t.name, "欄位": "資源",
+                              "問題": f"單一作業需要「{r}」{q:g}，超過可用數量 {caps[r]:g}，調整時間也無法解決；請增加可用數量或修改作業需求",
+                              "等級": "複核"})
+    if out["conflicts"] and not infeasible and all(caps.get(r) for r in names):
         lv, ltotal = level(tasks, caps)
         moved = []
         by = {t.id: t for t in tasks}
@@ -189,7 +196,6 @@ def crash(tasks: list[Task], indirect: float | None):
     若某組合縮短後總工期未減少（搭接關係造成），則改試下一組合。
     """
     work = copy.deepcopy(tasks)
-    by = {t.id: t for t in work}
     for t in work:
         t.min_dur = t.crash_dur if t.slope is not None else t.duration
         t._slope = t.slope

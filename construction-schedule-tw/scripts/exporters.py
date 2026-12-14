@@ -257,13 +257,18 @@ def write_msp_xml(path: Path, tasks: list[Task], cal: WorkCalendar, meta: dict) 
         a(f"<WeekDay><DayType>0</DayType><DayWorking>0</DayWorking><TimePeriod>"
           f"<FromDate>{h.isoformat()}T00:00:00</FromDate><ToDate>{h.isoformat()}T23:59:00</ToDate>"
           "</TimePeriod></WeekDay>")
+    for d in sorted(cal.extra):  # 補班日（原為休息日、改為工作日）
+        a(f"<WeekDay><DayType>0</DayType><DayWorking>1</DayWorking><TimePeriod>"
+          f"<FromDate>{d.isoformat()}T00:00:00</FromDate><ToDate>{d.isoformat()}T23:59:00</ToDate></TimePeriod>"
+          "<WorkingTimes><WorkingTime><FromTime>08:00:00</FromTime><ToTime>12:00:00</ToTime></WorkingTime>"
+          "<WorkingTime><FromTime>13:00:00</FromTime><ToTime>17:00:00</ToTime></WorkingTime></WorkingTimes></WeekDay>")
     a("</WeekDays></Calendar></Calendars>")
 
     a("<Tasks>")
     seq = 0
 
     def task_xml(uid_, name, level, outline, start, finish, dur, milestone=False, summary=False,
-                 links=(), notes="", wbs=""):
+                 links=(), notes="", wbs="", snet=None):
         nonlocal seq
         seq += 1
         x = [f"<Task><UID>{uid_}</UID><ID>{seq}</ID><Name>{escape(name)}</Name><Type>1</Type>"
@@ -271,7 +276,10 @@ def write_msp_xml(path: Path, tasks: list[Task], cal: WorkCalendar, meta: dict) 
              f"<OutlineLevel>{level}</OutlineLevel><Start>{start}</Start><Finish>{finish}</Finish>"
              f"<Duration>PT{dur * 8}H0M0S</Duration><DurationFormat>7</DurationFormat>"
              f"<Milestone>{1 if milestone else 0}</Milestone><Summary>{1 if summary else 0}</Summary>"
-             f"<Manual>0</Manual><ConstraintType>0</ConstraintType><CalendarUID>-1</CalendarUID>"]
+             f"<Manual>0</Manual>"
+             + (f"<ConstraintType>4</ConstraintType><ConstraintDate>{snet}</ConstraintDate>" if snet
+                else "<ConstraintType>0</ConstraintType>")  # 4＝不早於…開始（最早開始日）
+             + "<CalendarUID>-1</CalendarUID>"]
         if notes:
             x.append(f"<Notes>{escape(notes)}</Notes>")
         for p_uid, typ, lag in links:
@@ -287,7 +295,8 @@ def write_msp_xml(path: Path, tasks: list[Task], cal: WorkCalendar, meta: dict) 
                  t.duration or 0, milestone=not t.duration,
                  links=[(uid[l.pred], l.type, l.lag) for l in t.preds],
                  notes=f"作業ID：{t.id}；工期依據：{t.duration_basis}；資料來源：{t.source or PENDING}",
-                 wbs=t.wbs or t.id)
+                 wbs=t.wbs or t.id,
+                 snet=dtfmt(cal.day(t.min_es)) if t.min_es and t.fixed is None else None)
 
     def summary(name, members, level, outline):
         nonlocal next_uid

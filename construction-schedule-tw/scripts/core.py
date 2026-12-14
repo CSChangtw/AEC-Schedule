@@ -59,7 +59,7 @@ class Link:
     def label(self) -> str:
         s = self.pred
         if self.type != "FS" or self.lag:
-            s += self.type
+            s += " " + self.type
         if self.lag:
             s += f"{self.lag:+d}"
         return s
@@ -142,7 +142,7 @@ def _num(v):
     try:
         return float(s)
     except ValueError:
-        m = re.match(r"^([0-9.]+)", s)
+        m = re.match(r"^([+\-]?[0-9]+(?:\.[0-9]+)?)", s)
         return float(m.group(1)) if m else None
 
 
@@ -187,7 +187,27 @@ _PRED_RE = re.compile(
 )
 
 
-def parse_preds(text) -> list[Link]:
+_REST_RE = re.compile(r"^\s*[:：]?\s*(?P<type>FS|SS|FF|SF)?\s*(?P<lag>[+\-]\s*\d+)?\s*(天|d|D|日)?$", re.I)
+
+
+def split_pred(part: str, ids=None) -> tuple[str, str]:
+    """把「C SS+6」拆成（作業ID, 關係字串）。
+
+    提供 ids（所有作業ID）時，優先比對已知ID（取最長者），
+    因此含「-」或「.」的ID（例 A-01、1.2）不會被誤判成搭接天數。
+    """
+    if ids:
+        hits = [i for i in ids if part.startswith(i) and _REST_RE.match(part[len(i):])]
+        if hits:
+            i = max(hits, key=len)
+            return i, part[len(i):]
+    m = _PRED_RE.match(part)
+    if not m:
+        raise ScheduleError(f"無法解析先行作業「{part}」（格式例：B、C,D、B SS+2、C FF-1）")
+    return m.group("id"), part[len(m.group("id")):]
+
+
+def parse_preds(text, ids=None) -> list[Link]:
     s = _norm(text)
     if s in ("", "-", "—", "無", "－", "/"):
         return []
@@ -196,16 +216,12 @@ def parse_preds(text) -> list[Link]:
         part = part.strip()
         if not part:
             continue
-        m = _PRED_RE.match(part)
+        pid, rest = split_pred(part, ids)
+        m = _REST_RE.match(rest)
         if not m:
             raise ScheduleError(f"無法解析先行作業「{part}」（格式例：B、C,D、B SS+2、C FF-1）")
-        links.append(
-            Link(
-                pred=m.group("id"),
-                type=(m.group("type") or "FS").upper(),
-                lag=int(re.sub(r"\s", "", m.group("lag"))) if m.group("lag") else 0,
-            )
-        )
+        links.append(Link(pred=pid, type=(m.group("type") or "FS").upper(),
+                          lag=int(re.sub(r"\s", "", m.group("lag"))) if m.group("lag") else 0))
     return links
 
 
@@ -231,7 +247,6 @@ def load_tasks(path) -> list[Task]:
             qty=_num(_get(row, "qty")),
             rate=_num(_get(row, "rate")),
             crews=_num(_get(row, "crews")),
-            preds=parse_preds(_get(row, "preds")),
             requirement=_norm(_get(row, "requirement")),
             source=_norm(_get(row, "source")),
             note=_norm(_get(row, "note")),
@@ -255,9 +270,15 @@ def load_tasks(path) -> list[Task]:
             raw = _norm(_get(row, k))
             if raw == PENDING:
                 t.pending.append({"qty": "工程量", "rate": "班組日產能", "crews": "班組數量"}[k])
+        t._raw_preds = _get(row, "preds")  # type: ignore[attr-defined]
         tasks.append(t)
     if not tasks:
         raise ScheduleError("作業表沒有任何作業")
+    for t in tasks:  # 讀完全部作業後再解析，才能辨識含「-」「.」的作業ID
+        raw = t._raw_preds  # type: ignore[attr-defined]
+        if isinstance(raw, float) and raw.is_integer():
+            raw = int(raw)  # Excel 數字格式的單一先行作業（例 3.0）
+        t.preds = parse_preds(raw, seen)
     return tasks
 
 
@@ -327,6 +348,14 @@ def compute_durations(tasks: list[Task], method: str = "single") -> list[dict]:
     """
     issues = []
     for t in tasks:
+        neg = [n for n, v in (("工程量", t.qty), ("班組日產能", t.rate), ("班組數量", t.crews),
+                              ("工期", getattr(t, "_dur_input", None))) if v is not None and v < 0]
+        if neg:
+            t.duration, t.duration_basis = None, PENDING
+            t.pending = sorted(set(t.pending + neg))
+            issues.append({"作業ID": t.id, "作業名稱": t.name, "欄位": "、".join(neg),
+                           "問題": "數值不可為負，請更正", "等級": PENDING})
+            continue
         three = None not in (t.opt, t.likely, t.pess)
         if three:
             if not (t.opt <= t.likely <= t.pess):
@@ -551,11 +580,11 @@ def critical_chains(tasks: list[Task]) -> list[list[str]]:
             p = by_id[l.pred]
             if l.pred not in crit:
                 continue
-            tight = (
-                (l.type == "FS" and t.es == p.ef + l.lag)
-                or (l.type == "SS" and t.es == p.es + l.lag)
-                or (l.type == "FF" and t.ef == p.ef + l.lag)
-                or (l.type == "SF" and t.ef == p.es + l.lag)
+            tight = (  # 容差比較：PERT 以小數工期計算時避免浮點誤差
+                (l.type == "FS" and abs(t.es - (p.ef + l.lag)) < 1e-6)
+                or (l.type == "SS" and abs(t.es - (p.es + l.lag)) < 1e-6)
+                or (l.type == "FF" and abs(t.ef - (p.ef + l.lag)) < 1e-6)
+                or (l.type == "SF" and abs(t.ef - (p.es + l.lag)) < 1e-6)
             )
             if tight and t.id not in succ[l.pred]:
                 succ[l.pred].append(t.id)
@@ -576,7 +605,7 @@ def critical_chains(tasks: list[Task]) -> list[list[str]]:
     for s in starts:
         walk(s, [s])
     total = max(t.ef for t in tasks)
-    chains = [c for c in chains if by_id[c[-1]].ef == total] or chains
+    chains = [c for c in chains if abs(by_id[c[-1]].ef - total) < 1e-6] or chains
     return chains
 
 

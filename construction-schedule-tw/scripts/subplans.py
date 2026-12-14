@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from core import COLUMNS, PENDING, ScheduleError, _get, _norm, read_rows
+from core import _get, _norm, read_rows, split_pred
 
 HEADERS = ["作業ID", "子計畫", "WBS編碼", "工項類別", "作業名稱", "作業描述", "單位", "工程量", "班組日產能",
            "班組數量", "工期", "先行作業", "最早開始日", "目標日期", "資源", "直接成本", "趕工工期", "趕工成本",
@@ -45,14 +45,9 @@ def _split_preds(text):
     return [p.strip() for p in re.split(r"[,，、;；]+", s) if p.strip()]
 
 
-_ID_RE = re.compile(r"^([^\s:：+\-]+?)(\s*[:：]?\s*(FS|SS|FF|SF)?\s*([+\-]\s*\d+)?\s*(天|d|D|日)?)$", re.I)
-
-
-def _ref(part):
-    m = _ID_RE.match(part)
-    if not m:
-        raise ScheduleError(f"無法解析先行作業「{part}」")
-    return m.group(1), m.group(2)
+def _ref(part, ids=None):
+    """（作業ID, 關係字串）；提供 ids 時優先比對已知作業ID（支援含「-」「.」的ID）。"""
+    return split_pred(part, ids)
 
 
 def _code(text):
@@ -114,7 +109,7 @@ def split(master_path, tasks, cal, outdir: Path):
             r["子計畫"] = code
             new = []
             for part in _split_preds(r["先行作業"]):
-                pid, rest = _ref(part)
+                pid, rest = _ref(part, group)
                 if pid in group and group[pid] != code:
                     xid = f"{group[pid]}.{pid}"
                     iface[pid] = xid
@@ -155,14 +150,19 @@ def merge(paths, out_path: Path):
     clash = any(len(v) > 1 for v in own.values())
     newid = lambda code, tid: f"{code}.{tid}" if clash else tid
     known = {newid(c, tid) for tid, cs in own.items() for c in cs}
+    codes = {c for c, _, _ in plans}
     merged, caps, issues = [], {}, []
     for code, rows, p in plans:
         for c in _caps_rows(p):
             name, qty = _norm(c[0]), c[1]
             if name in caps and caps[name][1] != qty:
-                issues.append(f"資源「{name}」在各子計畫的可用數量不同（{caps[name][1]} vs {qty}），採較小值")
-                qty = min(caps[name][1] or 0, qty or 0)
+                vals = [v for v in (caps[name][1], qty) if v not in (None, "")]
+                issues.append(f"資源「{name}」在各子計畫的可用數量不同（{caps[name][1]} vs {qty}），"
+                              + ("採較小值" if len(vals) == 2 else "採有填寫的值"))
+                qty = min(vals) if vals else None
             caps[name] = [name, qty, c[2] if len(c) > 2 else ""]
+        ids_here = {r["作業ID"] for r in rows}
+        own_here = {r["作業ID"] for r in rows if not _norm(r["備註"]).startswith(("介面作業", "介面任務"))}
         for r in rows:
             if _norm(r["備註"]).startswith(("介面作業", "介面任務")):
                 continue
@@ -171,11 +171,11 @@ def merge(paths, out_path: Path):
             r["作業ID"] = newid(code, r["作業ID"])
             new = []
             for part in _split_preds(r["先行作業"]):
-                pid, rest = _ref(part)
-                if "." in pid:
-                    c2, t2 = pid.split(".", 1)
+                pid, rest = _ref(part, ids_here)
+                c2, _, t2 = pid.partition(".")
+                if pid not in own_here and t2 and c2 in codes:  # 介面作業「子計畫代碼.作業ID」
                     ref = newid(c2, t2)
-                else:
+                else:  # 本子計畫的作業（ID 本身可含「.」，例 1.2）
                     ref = newid(code, pid)
                 if ref not in known:
                     issues.append(f"{r['作業ID']} 的先行作業 {pid} 在合併後找不到對應作業")

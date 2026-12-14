@@ -8,8 +8,8 @@ import json
 import math
 from pathlib import Path
 
-from core import (PENDING, Link, ScheduleError, Task, WorkCalendar, _get, _norm, _num, cpm,
-                  read_rows)
+from core import (Link, ScheduleError, Task, WorkCalendar, _date_or_none, _get, _norm,
+                  _num, cpm, read_rows)
 from exporters import CSS, gantt_svg
 
 
@@ -19,13 +19,15 @@ def save_baseline(path: Path, tasks: list[Task], cal: WorkCalendar, total: int, 
     data = {
         "meta": meta,
         "calendar": {"start": cal.start.isoformat(), "workdays": sorted(cal.workdays),
-                     "holidays": sorted(d.isoformat() for d in cal.holidays)},
+                     "holidays": sorted(d.isoformat() for d in cal.holidays),
+                     "makeup": sorted(d.isoformat() for d in cal.extra)},
         "total": total,
         "tasks": [{
             "id": t.id, "name": t.name, "wbs": t.wbs, "package": t.package, "unit": t.unit,
             "qty": t.qty, "rate": t.rate, "crews": t.crews, "duration": t.duration,
             "preds": [[l.pred, l.type, l.lag] for l in t.preds],
             "es": t.es, "ef": t.ef, "ls": t.ls, "lf": t.lf, "tf": t.tf, "source": t.source,
+            "min_es": t.min_es,  # 「最早開始日」限制，追蹤預測時仍須遵守
         } for t in tasks],
     }
     path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -35,13 +37,15 @@ def load_baseline(path: Path):
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     c = data["calendar"]
     cal = WorkCalendar(dt.date.fromisoformat(c["start"]), set(c["workdays"]),
-                       {dt.date.fromisoformat(d) for d in c["holidays"]})
+                       {dt.date.fromisoformat(d) for d in c["holidays"]},
+                       {dt.date.fromisoformat(d) for d in c.get("makeup", [])})
     tasks = []
     for d in data["tasks"]:
         t = Task(id=d["id"], name=d["name"], wbs=d["wbs"], package=d["package"], unit=d["unit"],
                  qty=d["qty"], rate=d["rate"], crews=d["crews"], duration=d["duration"],
                  preds=[Link(*p) for p in d["preds"]], source=d.get("source", ""))
         t.es, t.ef, t.ls, t.lf, t.tf = d["es"], d["ef"], d["ls"], d["lf"], d["tf"]
+        t.min_es = d.get("min_es", 0)
         tasks.append(t)
     return tasks, cal, data["total"], data["meta"]
 
@@ -70,13 +74,13 @@ def load_progress(path, base: dict[str, Task], cal: WorkCalendar) -> dict[str, d
             raise ScheduleError(f"作業 {tid} 沒有工程量，請改填「完成百分比」")
         if pct is None:
             continue  # 未回報，不推估
-        a_start = _norm(row.get("實際開始日"))
-        a_fin = _norm(row.get("實際完成日"))
+        a_start = _date_or_none(row.get("實際開始日"))  # 接受文字日期與 Excel 日期格式
+        a_fin = _date_or_none(row.get("實際完成日"))
         out[tid] = {
             "pct": max(0.0, min(1.0, pct)),
             "done": done if done is not None else (pct * t.qty if t.qty else None),
-            "start": dt.date.fromisoformat(a_start.replace("/", "-")) if a_start else None,
-            "finish": dt.date.fromisoformat(a_fin.replace("/", "-")) if a_fin else None,
+            "start": a_start,
+            "finish": a_fin,
             "note": _norm(row.get("備註")),
         }
     return out
@@ -127,7 +131,7 @@ def forecast(base: list[Task], prog: dict, s: int, cal: WorkCalendar,
             t.disp_es, t.label = a_start, f"剩{rem}天"
         else:
             remaining[t.id] = t.duration
-            t.min_es = s  # 未開工作業不能早於狀態日
+            t.min_es = max(t.min_es, s)  # 未開工作業不能早於狀態日，也不能早於原「最早開始日」
     # 以進行中作業的「實際開始」為基準的 SS/SF 關係，換算成後續作業的最早時間
     by_id = {t.id: t for t in tasks}
     for t in tasks:
@@ -184,7 +188,9 @@ def analyze(base: list[Task], cal: WorkCalendar, total0: int, prog: dict, status
         elif affects_total or (dev * 100 <= -alert and t.tf == 0):
             level, why = "高", "要徑作業延誤，影響總工期" if affects_total else f"要徑作業偏差超過 {alert:g} 個百分點"
         elif dev * 100 <= -warn or slip > 0:
-            if slip > t.tf * 0.5 and t.tf > 0:
+            if slip > t.tf:
+                level, why = "中", f"預計延後 {slip} 天，超出總浮時（TF={t.tf}）"
+            elif slip > t.tf * 0.5 and t.tf > 0:
                 level, why = "中", f"預計延後 {slip} 天，已消耗超過一半總浮時（TF={t.tf}）"
             elif dev * 100 <= -warn:
                 level, why = "中", f"進度偏差 {dev * 100:.0f} 個百分點，可能造成後續工序延遲"
@@ -346,7 +352,7 @@ def write_tracking(outdir: Path, base, cal, total0, meta, prog, status, s, fc_ta
 <div class="card"><b>{act_now * 100:.0f}%</b><span>實際累計完成（計畫 {plan_now * 100:.0f}%）</span></div>
 <div class="card"><b>{(act_now - plan_now) * 100:+.0f}</b><span>進度偏差（百分點）</span></div>
 <div class="card"><b>{total0} → {total1}</b><span>總工期：基準 → 預測（工作日）</span></div>
-<div class="card"><b>{cal.day(total1 - 1).isoformat()}</b><span>預測完工日（基準 {cal.day(total0 - 1).isoformat()}）</span></div>
+<div class="card"><b>{cal.day(max(total1 - 1, 0)).isoformat()}</b><span>預測完工日（基準 {cal.day(max(total0 - 1, 0)).isoformat()}）</span></div>
 <div class="card"><b>{hi} / {md}</b><span>高 / 中 預警作業數</span></div>
 </div>
 <h2>預警清單</h2><div class="panel"><table><tr><th>ID</th><th>作業</th><th class="num">計畫</th><th class="num">實際</th><th class="num">偏差</th><th class="num">完成日延後</th><th>等級</th><th>影響分析</th></tr>{trs}</table></div>

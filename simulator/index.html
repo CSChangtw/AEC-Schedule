@@ -221,23 +221,28 @@ function Cal(start,wd,hol){
 }
 
 /* ---------- 解析與工期 ---------- */
-const num=v=>{const s=String(v??'').replace(/,/g,'').trim();if(!s||s==='待確認'||s==='—')return null;const n=Number(s);return isFinite(n)?n:null};
-function parsePreds(s){
-  s=String(s||'').trim();if(!s||s==='—'||s==='無')return[];
+const num=v=>{const s=String(v??'').replace(/[,，]/g,'').trim();if(!s||s==='待確認'||s==='—'||s==='-')return null;const n=Number(s);if(isFinite(n))return n;const m=/^[+-]?\d+(\.\d+)?/.exec(s);return m?Number(m[0]):null};
+const REST=/^\s*[:：]?\s*(FS|SS|FF|SF)?\s*([+-]\s*\d+)?\s*(天|d|日)?$/i;
+function parsePreds(s,ids){
+  s=String(s||'').trim();if(!s||s==='—'||s==='無'||s==='-')return[];
   return s.split(/[,，、;；]+/).map(x=>x.trim()).filter(Boolean).map(x=>{
-    const m=/^([^\s:：+\-]+?)\s*[:：]?\s*(FS|SS|FF|SF)?\s*([+-]\s*\d+)?\s*(天|d|日)?$/i.exec(x);
-    if(!m)throw new Error(`無法解析先行作業「${x}」`);
-    return{p:m[1],t:(m[2]||'FS').toUpperCase(),l:m[3]?parseInt(m[3].replace(/\s/g,'')):0}});
+    let id=null,rest='';
+    if(ids){const hit=[...ids].filter(i=>x.startsWith(i)&&REST.test(x.slice(i.length))).sort((a,b)=>b.length-a.length)[0];if(hit!=null){id=hit;rest=x.slice(hit.length)}}
+    if(id==null){const m=/^([^\s:：+\-]+?)(\s*[:：]?\s*(FS|SS|FF|SF)?\s*([+-]\s*\d+)?\s*(天|d|日)?)$/i.exec(x);
+      if(!m)throw new Error(`無法解析先行作業「${x}」`);id=m[1];rest=m[2]}
+    const m=REST.exec(rest);
+    return{p:id,t:(m[1]||'FS').toUpperCase(),l:m[2]?parseInt(m[2].replace(/\s/g,'')):0}});
 }
 const fmt=n=>Number.isInteger(n)?String(n):String(+n.toFixed(3));
 function build(){
-  const issues=[],tasks=[];const ids=new Set();
+  const issues=[],tasks=[];const ids=new Set();const allIds=new Set(S.tasks.map(r=>String(r.id||'').trim()).filter(Boolean));
   for(const r of S.tasks){
     const id=String(r.id||'').trim();if(!id)continue;
     if(ids.has(id))throw new Error(`作業ID 重複：${id}`);ids.add(id);
-    const t={id,name:r.name||id,pkg:r.pkg||'',unit:r.unit||'',src:r.src||'',qty:num(r.qty),rate:num(r.rate),crews:num(r.crews),preds:parsePreds(r.preds)};
-    const given=num(r.dur);const calc=(t.qty!=null&&t.rate&&t.crews)?t.qty/(t.rate*t.crews):null;
-    if(given!=null){t.dur=Math.ceil(given-1e-9);t.basis='直接填入';
+    const t={id,name:r.name||id,pkg:r.pkg||'',unit:r.unit||'',src:r.src||'',qty:num(r.qty),rate:num(r.rate),crews:num(r.crews),preds:parsePreds(r.preds,allIds)};
+    const given=num(r.dur);const neg=[['工程量',t.qty],['班組日產能',t.rate],['班組數量',t.crews],['工期',given]].filter(([,v])=>v!=null&&v<0).map(([k])=>k);const calc=(t.qty!=null&&t.rate&&t.crews)?t.qty/(t.rate*t.crews):null;
+    if(neg.length){t.dur=null;t.basis='待確認';issues.push({id,lv:'待確認',m:`${neg.join('、')} 不可為負，請更正`})}
+    else if(given!=null){t.dur=Math.ceil(given-1e-9);t.basis='直接填入';
       if(calc!=null&&Math.ceil(calc-1e-9)!==t.dur)issues.push({id,lv:'複核',m:`填入工期 ${t.dur} 天與計算值 ${calc.toFixed(2)} 天不一致`})}
     else if(calc!=null){t.dur=Math.ceil(calc-1e-9);t.basis=`${fmt(t.qty)}÷(${fmt(t.rate)}×${fmt(t.crews)})=${calc.toFixed(2)}`}
     else{t.dur=null;t.basis='待確認';const miss=[t.qty==null&&'工程量',!t.rate&&'班組日產能',!t.crews&&'班組數量'].filter(Boolean);
@@ -328,7 +333,11 @@ function analyze(base,total0,cal,prog,s,warn,alert){
     else if(dev==null&&slip>0){lv='低';why=`受前序影響延後 ${slip} 天，仍在總浮時內`}
     else if(dev==null){lv='—';why='尚未到計畫開工時間'}
     else if(aff||(dev*100<=-alert&&t.tf===0)){lv='高';why=aff?'要徑作業延誤，影響總工期':`要徑作業偏差超過 ${alert} 個百分點`}
-    else if(dev*100<=-warn||slip>0){lv=(slip>0&&!(dev*100<=-warn)&&slip<=t.tf*0.5)?'低':'中';why=dev*100<=-warn?`進度偏差 ${Math.round(dev*100)} 個百分點，可能造成後續工序延遲`:`預計延後 ${slip} 天（TF=${t.tf}）`}
+    else if(dev*100<=-warn||slip>0){
+      if(slip>t.tf){lv='中';why=`預計延後 ${slip} 天，超出總浮時（TF=${t.tf}）`}
+      else if(slip>t.tf*0.5&&t.tf>0){lv='中';why=`預計延後 ${slip} 天，已消耗超過一半總浮時（TF=${t.tf}）`}
+      else if(dev*100<=-warn){lv='中';why=`進度偏差 ${Math.round(dev*100)} 個百分點，可能造成後續工序延遲`}
+      else{lv='低';why=`預計延後 ${slip} 天，仍在總浮時 ${t.tf} 天內`}}
     else{lv='低';why='按計畫進行，無明顯風險'}
     return{t,plan,act,dev,f,slip,rem:rem[t.id],lv,why}});
   return{ts,total,rows};
@@ -447,7 +456,9 @@ function resources(ts,total,caps){
     const days=P[r].map((v,i)=>v>cap+EPS?i:-1).filter(i=>i>=0);const seg=[];
     for(const d of days){if(seg.length&&d===seg.at(-1)[1]+1)seg.at(-1)[1]=d;else seg.push([d,d])}
     for(const[a,b]of seg)R.conf.push({r,a:a+1,b:b+1,peak:Math.max(...P[r].slice(a,b+1)),cap,users:ts.filter(t=>t.res&&t.res[r]&&t.dur&&t.es<=b&&t.ef>a)})}
-  if(R.conf.length&&names.every(r=>caps[r]!=null)){const L=level(ts,caps),by=Object.fromEntries(ts.map(t=>[t.id,t]));
+  const inf=ts.flatMap(t=>Object.entries(t.res||{}).filter(([r,q])=>caps[r]!=null&&q>caps[r]+EPS).map(([r,q])=>({t,r,q})));
+  for(const x of inf)R.issues.push({id:x.t.id,lv:'複核',m:`單一作業需要「${x.r}」${fmt(x.q)}，超過可用數量 ${fmt(caps[x.r])}，調整時間也無法解決`});
+  if(R.conf.length&&!inf.length&&names.every(r=>caps[r]!=null)){const L=level(ts,caps),by=Object.fromEntries(ts.map(t=>[t.id,t]));
     R.lv={total:L.total,P:profile(L.ts,Math.max(L.total,total)),moved:L.ts.filter(t=>t.es!==by[t.id].es).map(t=>({t:by[t.id],sh:t.es-by[t.id].es}))}}
   return R}
 
@@ -738,7 +749,7 @@ function renderSchedule(){
   renderNet();
   const c=M.cal,PM=parMap(M.tasks);
   $('cpm').innerHTML=`<thead><tr><th>ID</th><th>施工作業</th><th class="r">工期</th><th>先行</th><th class="r">ES</th><th class="r">EF</th><th class="r">LS</th><th class="r">LF</th><th class="r">TF</th><th>平行</th><th>開始</th><th>完成</th></tr></thead><tbody>`+
-    [...M.tasks].sort((a,b)=>a.es-b.es).map(t=>`<tr><td class="${t.tf<=0?'crit':''}">${esc(t.id)}</td><td>${esc(t.name)}</td><td class="r">${t.dur}</td><td>${esc(t.preds.map(l=>l.p+(l.t!=='FS'||l.l?l.t:'')+(l.l?(l.l>0?'+':'')+l.l:'')).join(',')||'—')}</td>
+    [...M.tasks].sort((a,b)=>a.es-b.es).map(t=>`<tr><td class="${t.tf<=0?'crit':''}">${esc(t.id)}</td><td>${esc(t.name)}</td><td class="r">${t.dur}</td><td>${esc(t.preds.map(l=>l.p+(l.t!=='FS'||l.l?' '+l.t:'')+(l.l?(l.l>0?'+':'')+l.l:'')).join(',')||'—')}</td>
     <td class="r">${t.dur?t.es+1:t.es}</td><td class="r">${t.ef}</td><td class="r">${t.dur?t.ls+1:t.ls}</td><td class="r">${t.lf}</td><td class="r ${t.tf<=0?'crit':''}">${t.tf}</td><td>${esc((PM[t.id]||[]).join('、')||'—')}</td>
     <td>${fd(c.day(t.dur?t.es:Math.max(t.es-1,0)))}</td><td>${fd(c.day(Math.max(t.ef-1,0)))}</td></tr>`).join('')+'</tbody>';
 }
@@ -787,7 +798,7 @@ function renderExport(){
   grp(tasks,['sub','pkg'],1,'');
   $('xml').value=o+'</Tasks></Project>';
   const q=v=>/[",\n]/.test(v)?`"${String(v).replace(/"/g,'""')}"`:v;
-  $('csv').value=['作業ID,作業名稱,工期,先行作業,ES,EF,LS,LF,TF,平行作業,開始,完成,要徑'].concat(tasks.map(t=>[t.id,t.name,t.dur,t.preds.map(l=>l.p+(l.t!=='FS'||l.l?l.t:'')+(l.l?(l.l>0?'+':'')+l.l:'')).join('、'),t.dur?t.es+1:t.es,t.ef,t.dur?t.ls+1:t.ls,t.lf,t.tf,(PM[t.id]||[]).join('、'),sd(t),fdt(t),t.tf<=0?'是':'否'].map(q).join(','))).join('\n');
+  $('csv').value=['作業ID,作業名稱,工期,先行作業,ES,EF,LS,LF,TF,平行作業,開始,完成,要徑'].concat(tasks.map(t=>[t.id,t.name,t.dur,t.preds.map(l=>l.p+(l.t!=='FS'||l.l?' '+l.t:'')+(l.l?(l.l>0?'+':'')+l.l:'')).join('、'),t.dur?t.es+1:t.es,t.ef,t.dur?t.ls+1:t.ls,t.lf,t.tf,(PM[t.id]||[]).join('、'),sd(t),fdt(t),t.tf<=0?'是':'否'].map(q).join(','))).join('\n');
 }
 function pctAt(d){
   const P={};if(!M.tasks||M.blocked||M.err)return P;

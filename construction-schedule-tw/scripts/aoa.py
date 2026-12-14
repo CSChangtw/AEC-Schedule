@@ -13,7 +13,7 @@ from __future__ import annotations
 import html
 from dataclasses import dataclass
 
-from core import Task, topo_order
+from core import Task
 
 
 @dataclass

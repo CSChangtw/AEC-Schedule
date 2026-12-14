@@ -18,8 +18,8 @@ Gemini CLI、ChatGPT 開發者模式等）都能呼叫同一套排程引擎。
 from __future__ import annotations
 
 import datetime as dt
-import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -94,8 +94,19 @@ def _run(args: list[str]) -> str:
 
 
 def _opt(args: list[str], flag: str, val) -> None:
+    # 一律寫成 --旗標=值，值以「-」開頭時也不會被當成另一個參數
     if val not in (None, ""):
-        args += [flag, str(val)]
+        args.append(f"{flag}={val}")
+
+
+_DATE_LIST = re.compile(r"^[\d\s/\-,，、;；]+$")
+
+
+def _dates_or_file(val: str) -> str:
+    """假日／補班日：日期清單原樣傳入；其餘視為檔案路徑（沙箱模式下受目錄限制）。"""
+    if not val or _DATE_LIST.match(val):
+        return val
+    return str(_path(val))
 
 
 @mcp.tool()
@@ -114,7 +125,7 @@ def inventory(folder: str, out_dir: str = "") -> str:
     """步驟 1 資料整理：掃描專案資料夾，輸出資料索引表與缺失資訊清單（六類資料），並附來源追溯表。"""
     src = _path(folder)
     out = _new_out(out_dir, "資料索引")
-    return _run(["inventory", str(src), "--out", str(out)])
+    return _run(["inventory", str(src), f"--out={out}"])
 
 
 @mcp.tool()
@@ -154,13 +165,11 @@ def plan_schedule(
         return "【失敗】method 只能是 single、pert、mc。"
     if network not in ("aon", "aoa"):
         return "【失敗】network 只能是 aon、aoa。"
-    args = ["plan", str(src), "--out", str(out), "--method", method, "--network", network, "--runs", str(runs)]
+    args = ["plan", str(src), f"--out={out}", f"--method={method}", f"--network={network}", f"--runs={int(runs)}"]
     _opt(args, "--start", start)
     _opt(args, "--workdays", workdays)
-    for flag, val in (("--holidays", holidays), ("--makeup", makeup)):
-        if val and not any(c in val for c in ",，") and Path(val).suffix:
-            val = str(_path(val))
-        _opt(args, flag, val)
+    _opt(args, "--holidays", _dates_or_file(holidays))
+    _opt(args, "--makeup", _dates_or_file(makeup))
     _opt(args, "--contract-days", contract_days)
     _opt(args, "--project", project)
     _opt(args, "--indirect-cost", indirect_cost)
@@ -190,8 +199,8 @@ def track_progress(
         prog = _path(progress_path)
     else:
         return "【失敗】請提供 progress_path 或 progress_csv。"
-    args = ["track", str(base), str(prog), "--date", date, "--warn", str(warn),
-            "--alert", str(alert), "--max-crew-factor", str(max_crew_factor), "--out", str(out)]
+    args = ["track", str(base), str(prog), f"--date={date}", f"--warn={float(warn)}",
+            f"--alert={float(alert)}", f"--max-crew-factor={float(max_crew_factor)}", f"--out={out}"]
     return _run(args)
 
 
@@ -203,9 +212,12 @@ def split_plan(input_path: str, start: str, workdays: str = "", holidays: str = 
     跨子計畫的先行作業以「介面作業」帶入，日期沿用主計畫。"""
     src = _path(input_path)
     out = _new_out(out_dir, "子計畫")
-    args = ["split", str(src), "--start", start, "--method", method, "--out", str(out)]
-    for flag, val in (("--workdays", workdays), ("--holidays", holidays), ("--makeup", makeup),
-                      ("--project", project), ("--contract-days", contract_days)):
+    if method not in ("single", "pert", "mc"):
+        return "【失敗】method 只能是 single、pert、mc。"
+    args = ["split", str(src), f"--start={start}", f"--method={method}", f"--out={out}"]
+    for flag, val in (("--workdays", workdays), ("--holidays", _dates_or_file(holidays)),
+                      ("--makeup", _dates_or_file(makeup)), ("--project", project),
+                      ("--contract-days", contract_days)):
         _opt(args, flag, val)
     return _run(args)
 
@@ -217,7 +229,7 @@ def merge_plans(files: list[str], out_path: str = "") -> str:
     srcs = [str(_path(f)) for f in files]
     out = _path(out_path, must_exist=False) if out_path else _new_out("", "合併") / "主計畫_合併.xlsx"
     out.parent.mkdir(parents=True, exist_ok=True)
-    return _run(["merge", *srcs, "--out", str(out)])
+    return _run(["merge", *srcs, f"--out={out}"])
 
 
 @mcp.tool()
@@ -281,8 +293,8 @@ def _http_app():
 
     async def guarded(scope, receive, send):
         if scope["type"] == "http":
-            auth = dict(scope.get("headers") or []).get(b"authorization", b"").decode()
-            if not hmac.compare_digest(auth, f"Bearer {token}"):
+            auth = dict(scope.get("headers") or []).get(b"authorization", b"")
+            if not hmac.compare_digest(auth, f"Bearer {token}".encode()):  # 以位元組比對，非 ASCII 標頭不會出錯
                 await send({"type": "http.response.start", "status": 401,
                             "headers": [(b"content-type", b"text/plain; charset=utf-8")]})
                 await send({"type": "http.response.body", "body": "未授權".encode()})

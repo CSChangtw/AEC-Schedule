@@ -88,7 +88,6 @@ PROGRESS_DEMO = [
 def cmd_template(a):
     import openpyxl
     from openpyxl.styles import Alignment, Font, PatternFill
-    from openpyxl.worksheet.datavalidation import DataValidation
 
     wb = openpyxl.Workbook()
     head = PatternFill("solid", fgColor="FBEDE7")
@@ -149,8 +148,6 @@ def cmd_template(a):
     ws["A1"].font = ws["B1"].font = Font(bold=True)
     ws.column_dimensions["A"].width = 18
     ws.column_dimensions["B"].width = 100
-    dv = DataValidation(type="list", formula1='"FS,SS,FF,SF"', allow_blank=True)
-    wb["作業清單"].add_data_validation(dv)
     wb.save(a.out)
     print(f"已產生範本：{a.out}")
 
@@ -350,7 +347,7 @@ def cmd_plan(a):
 
     chains = critical_chains(tasks)
     print(f"專案：{meta['project']}（工期估計：{meta['method_zh']}）")
-    print(f"作業 {len(tasks)} 項｜總工期 {total} 個工作日｜{cal.start} → {cal.day(total - 1)}（{meta['workdays_label']}）")
+    print(f"作業 {len(tasks)} 項｜總工期 {total} 個工作日｜{cal.start} → {cal.day(max(total - 1, 0))}（{meta['workdays_label']}）")
     print("要徑：" + "；".join("→".join(c) for c in chains))
     print("\nID  作業                工期  ES  EF  LS  LF  TF  要徑")
     for t in sorted(tasks, key=lambda x: (x.es, x.ef)):
