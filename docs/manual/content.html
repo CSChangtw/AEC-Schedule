@@ -13,7 +13,7 @@
 
 <div class="cards">
   <div><h4>想了解怎麼設計的</h4>從 <a href="#pr">§</a>「設計過程」看需求分析、設計決策與迭代歷程，再看 <a href="#ds">§</a>「系統設計」。</div>
-  <div><h4>只想先試用</h4>開啟 <a href="{{SIM}}">{{SIM}}</a>，不用登入，直接操作跨河橋梁示範。見 <a href="#op-sim">§</a>。</div>
+  <div><h4>只想先試用</h4>到 <a href="{{SITE}}">Agent 首頁</a> 按「開啟進度模擬器」，不用登入，直接操作跨河橋梁示範。見 <a href="#ov-home">§</a>、<a href="#op-sim">§</a>。</div>
   <div><h4>要部署給團隊</h4>先看 <a href="#dp-choose">§ 平台選擇</a>，再照對應小節設定。</div>
   <div><h4>要排自己的工程</h4>從 <a href="#op-quick">§ 快速開始</a> 做起，依序完成六個步驟。</div>
 </div>
@@ -77,7 +77,7 @@
 │  ├─ mcp/                        MCP 伺服器與設定說明
 │  ├─ chatgpt/ gemini/ copilot/   各平台指令檔
 │  ├─ prompts/核心指令.md          共用規則
-│  ├─ web/build_site.sh           組出靜態網站
+│  ├─ web/                        Agent 首頁（home.html）與網站組建 build_site.sh
 │  └─ build_packs.py              產生指令檔與知識包
 ├─ simulator/index.html           線上進度模擬器
 ├─ dist/                          技能包與各平台知識包
@@ -85,6 +85,21 @@
 ├─ .github/workflows/pages.yml    GitHub Pages 自動發布
 ├─ netlify.toml  vercel.json      其他網站託管設定
 └─ .vscode/mcp.json               VS Code 的 MCP 設定</code></pre>
+
+<h3 id="ov-home">Agent 首頁與線上資源</h3>
+<p><b class="t">Agent 首頁</b>是對外的入口網站，網址 <a href="{{SITE}}">{{SITE}}</a>，<b class="k">不需登入</b>。首頁介紹 Agent 的功能、六步流程、進階分析與設計原則，並列出各平台的部署方式與下載檔。</p>
+{{img:17_Agent首頁|Agent 首頁（桌機）：標語、功能說明、「開啟進度模擬器」與「閱讀操作手冊」按鍵，以及跨河橋梁示範的重點數字}}
+<table>
+<tr><th>入口</th><th>網址</th><th>用途</th></tr>
+<tr><td style="white-space:nowrap">Agent 首頁</td><td><a href="{{SITE}}">{{SITE}}</a></td><td>功能介紹、部署平台與下載</td></tr>
+<tr><td style="white-space:nowrap">進度模擬器</td><td><a href="{{SIM}}">{{SIM}}</a></td><td>在瀏覽器直接排程、追蹤與糾偏（見 <a href="#op-sim">§</a>）</td></tr>
+<tr><td style="white-space:nowrap">示範報告</td><td><a href="{{SITE}}reports/">{{SITE}}reports/</a></td><td>進度計畫、進度預警、機率工時三份報告</td></tr>
+<tr><td style="white-space:nowrap">本手冊</td><td><a href="{{SITE}}manual.html">{{SITE}}manual.html</a></td><td>設計、部署及操作說明</td></tr>
+<tr><td style="white-space:nowrap">下載</td><td>首頁「部署到你慣用的 AI 助理」表格</td><td>Claude 技能包；ChatGPT、Gemini、Copilot 知識包</td></tr>
+<tr><td style="white-space:nowrap">原始碼</td><td><a href="{{REPO}}">{{REPO}}</a></td><td>排程引擎、模擬器、MCP 伺服器與本手冊原稿</td></tr>
+</table>
+{{img:18_Agent首頁_手機!|Agent 首頁（手機）：版面改為單欄，標語在逗號後分成兩行}}
+<div class="note"><b>網站內容</b>首頁、模擬器、示範報告與本手冊都由 <code>platforms/web/build_site.sh</code> 組成，<code>main</code> 分支有更新時自動重新發布；部署方式見 <a href="#dp-web">§</a>。</div>
 </section>
 
 <!-- ======================================================== 設計過程 -->
@@ -540,7 +555,7 @@ args = ["/路徑/AEC-Schedule/platforms/mcp/server.py"]</code></pre>
 </ol>
 <div class="note"><b>運作方式</b>這兩個平台無法執行排程引擎，所以指令中規定它們<b class="k">不准自己心算要徑</b>。它們負責資料整理、WBS 拆解與工期依據，輸出作業清單 CSV；使用者把 CSV 貼到線上模擬器的「匯入・匯出」分頁計算（見 <a href="#op-sim">§</a>）。需要完整功能時，Gemini 請改用 Gemini CLI＋MCP，GitHub Copilot 請改用 VS Code＋MCP。</div>
 
-<h3 id="dp-web">線上模擬器（網站託管）</h3>
+<h3 id="dp-web">Agent 網站（首頁與線上模擬器）</h3>
 <p>模擬器是單一 HTML 檔，不需要伺服器程式。<code>platforms/web/build_site.sh</code> 會組出 <code>_site/</code>：根目錄是 <b class="t">Agent 首頁</b>（介紹、部署平台與下載），<code>/simulator/</code> 是模擬器，<code>/reports/</code> 是三份示範報告，<code>/manual.html</code> 是本手冊，<code>/downloads/</code> 放技能包與各平台知識包。</p>
 <h4>GitHub Pages（已啟用）</h4>
 <p>首頁：<a href="{{SITE}}">{{SITE}}</a>　模擬器：<a href="{{SIM}}">{{SIM}}</a>　示範報告：<a href="{{SITE}}reports/">{{SITE}}reports/</a></p>
